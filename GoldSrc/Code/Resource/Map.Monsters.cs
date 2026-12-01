@@ -72,6 +72,7 @@ partial class MapBuilder
 
 	private bool TrySpawnNpc( BspFile bsp, Entity entity )
 	{
+		if ( entity.ClassName == "monster_tripmine" ) return TrySpawnTripmine( entity );
 		var path = $"mount://{Host.Ident}/entities/npcs/{entity.ClassName}.prefab";
 		if ( Host.GetByPath( path ) is not NpcPrefabLoader ) return false;
 
@@ -100,6 +101,12 @@ partial class MapBuilder
 			}
 			RegisterMonster( go, entity, npc.Renderer, npc );
 			npc.ConfigureMapEntity( entity );
+			npc.ApplyMapProperties( entity );
+			npc.ApplyMapModel( entity );
+			if ( npc is CryOfFear.Watro watro ) watro.WaterSurface = WatroWaterSurface( bsp, entity.Origin );
+			if ( npc is CryOfFear.Carcass carcass )
+				carcass.Waypoints = bsp.Entities.Where( marker => marker.ClassName == "info_roofboss_target" )
+					.Select( marker => marker.Origin ).ToArray();
 		}
 		else
 		{
@@ -115,7 +122,7 @@ partial class MapBuilder
 		return true;
 	}
 
-	private void SpawnMonster( GameObject go, Entity entity )
+	private void SpawnMonster( BspFile bsp, GameObject go, Entity entity )
 	{
 		var model = LoadMountedModel( MonsterModel( entity ) );
 
@@ -126,6 +133,15 @@ partial class MapBuilder
 		ApplyBody( renderer, entity );
 
 		RegisterMonster( go, entity, renderer, null );
+
+		var health = entity.GetFloat( "health" );
+		if ( Host is CryOfFearMount && entity.ClassName == "monster_generic" && health > 0 &&
+			!string.IsNullOrEmpty( entity.TargetName ) && bsp.Entities.Any( actor =>
+				(actor.ClassName is "monster_booksimon" or "monster_booksimonsledgehammer") && actor.GetString( "message" ) == entity.TargetName ) )
+		{
+			var pool = go.AddComponent<CryOfFear.BookSimonHealth>();
+			pool.MaximumHealth = pool.Health = health;
+		}
 	}
 
 	private void RegisterMonster( GameObject go, Entity entity, SkinnedModelRenderer renderer, Npc npc )
@@ -134,7 +150,7 @@ partial class MapBuilder
 		monster.SourceClass = entity.ClassName;
 		monster.Npc = npc;
 		monster.TargetName = entity.TargetName;
-		if ( entity.GetInt( "TriggerCondition" ) == 2 ) monster.DamageTarget = entity.GetString( "TriggerTarget" );
+		monster.ApplyTriggerProperties( entity );
 		monster.Renderer = renderer;
 		if ( npc is null ) monster.IdleSequence = MonsterIdle( entity );
 

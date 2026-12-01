@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace GoldSrc.Maps;
 
-public sealed partial class MapState : Component.IDamageable.IEvents
+public sealed partial class MapState
 {
 	private string _checkpoint;
 	private bool _loading;
@@ -28,8 +28,12 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 	{
 		public Transform Transform { get; set; }
 		public bool ColliderEnabled { get; set; } = true;
+		public CryOfFear.RandomSpawn.SavedGroup RandomSpawn { get; set; }
+		public CryOfFear.TimedSpawn.SavedSpawner TimedSpawn { get; set; }
 		public float? Health { get; set; }
 		public HalfLife.Npc.SavedScript Script { get; set; }
+		public HalfLife.Npc.SavedMagazine Magazine { get; set; }
+		public HalfLife.Npc.SavedPhotograph Photograph { get; set; }
 		public int? Count { get; set; }
 		public float? CounterValue { get; set; }
 		public float? ConveyorSpeed { get; set; }
@@ -44,11 +48,13 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public BrushMover.SavedMove Move { get; set; }
 		public MonsterMaker.SavedMaker Maker { get; set; }
 		public PlatformBrush.SavedPlatform Platform { get; set; }
+		public CryOfFear.MapValve.SavedValve Valve { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
 		public PathNode.SavedPath Path { get; set; }
 	}
 
-	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script );
+	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script,
+		HalfLife.Npc.SavedMagazine Magazine = null, HalfLife.Npc.SavedPhotograph Photograph = null );
 
 	private sealed class Snapshot
 	{
@@ -149,9 +155,14 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			if ( !entity.IsValid() || entity.GameObject.IsDestroyed ) continue;
 			if ( entity is Monster dead && dead.Npc.IsValid() && dead.Npc.Health <= 0 ) continue;
 			if ( entity is Monster { FromPreviousMap: true } incoming && incoming.Npc.IsValid() )
-				data.IncomingActors.Add( new( incoming.GameObject.Serialize(), incoming.Npc.Health, incoming.Npc.CaptureScript() ) );
+				data.IncomingActors.Add( new( incoming.GameObject.Serialize(), incoming.Npc.Health,
+					incoming.Npc.CaptureScript(), incoming.Npc.CaptureMagazine(), incoming.Npc.CapturePhotograph() ) );
 			if ( entity.EntityIndex < 0 || entity.EntityIndex == _savingTrigger ) continue;
-			var entry = new SavedEntity { Transform = entity.WorldTransform, ColliderEnabled = entity.GetComponent<Collider>( true )?.Enabled ?? true };
+			var entry = new SavedEntity
+			{
+				Transform = entity.WorldTransform,
+				ColliderEnabled = entity.GetComponent<Collider>( true )?.Enabled ?? true,
+			};
 			data.Entities[entity.EntityIndex] = entry;
 			switch ( entity )
 			{
@@ -163,14 +174,21 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case SpriteEffect sprite: entry.SpriteFrame = sprite.CurrentFrame; entry.Running = sprite.IsOn; break;
 				case Counter counter: entry.Count = counter.Remaining; break;
 				case GameCounter counter: entry.CounterValue = counter.Count; break;
+				case CryOfFear.RandomSpawn { IsCoordinator: true } coordinator: entry.RandomSpawn = coordinator.CaptureGroup(); break;
+				case CryOfFear.TimedSpawn spawner: entry.TimedSpawn = spawner.Capture(); break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
+				case Counter counter: entry.Count = counter.Remaining; break;
+				case GameCounter counter: entry.CounterValue = counter.Count; break;
 				case Monster actor when actor.Npc.IsValid():
 					entry.Health = actor.Npc.Health;
 					entry.Script = actor.Npc.CaptureScript();
+					entry.Magazine = actor.Npc.CaptureMagazine();
+					entry.Photograph = actor.Npc.CapturePhotograph();
 					break;
 				case MonsterMaker maker: entry.Maker = maker.CaptureMaker(); break;
 				case MomentaryDoor door: entry.Door = door.CaptureDoor(); break;
 				case MomentaryRotButton button: entry.Wheel = button.CaptureButton(); break;
+				case CryOfFear.MapValve valve: entry.Valve = valve.CaptureValve(); break;
 				case BrushMover mover: entry.Move = mover.CaptureMove(); break;
 				case PlatformBrush platform when platform is not TrackChange: entry.Platform = platform.CapturePlatform(); break;
 				case TrackTrain train: entry.Train = train.CaptureTrain(); break;
@@ -212,6 +230,8 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			actor.Map = this;
 			Entities.Add( actor );
 			actor.Npc.Health = saved.Health;
+			actor.Npc.RestoreMagazine( saved.Magazine );
+			actor.Npc.RestorePhotograph( saved.Photograph );
 			actor.Npc.RestoreScript( saved.Script, this, player );
 		}
 		foreach ( var entity in Entities.ToArray() )
@@ -229,9 +249,16 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case WallBrush wallBrush when entry.BrushOn is bool wallOn && wallBrush.Appearance.IsValid(): wallBrush.Appearance.Frame = wallOn ? 1 : 0; break;
 				case ButtonTarget button when entry.BrushOn is bool buttonOn: button.SetOn( buttonOn ); break;
 				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
+				case CryOfFear.RandomSpawn coordinator when entry.RandomSpawn is not null: coordinator.RestoreGroup( entry.RandomSpawn ); break;
+				case CryOfFear.TimedSpawn spawner when entry.TimedSpawn is not null: spawner.Restore( entry.TimedSpawn ); break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
+				case CryOfFear.MapValve valve when entry.Valve is not null: valve.RestoreValve( entry.Valve ); break;
+				case Counter counter when entry.Count.HasValue: counter.Remaining = entry.Count.Value; break;
+				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
 					actor.Npc.Health = entry.Health.Value;
+					actor.Npc.RestoreMagazine( entry.Magazine );
+					actor.Npc.RestorePhotograph( entry.Photograph );
 					actor.WorldTransform = entry.Transform;
 					if ( entry.Script is {} script ) actor.Npc.RestoreScript( script, this, player );
 					break;
@@ -264,6 +291,7 @@ public sealed class CheckpointLoader : Component
 {
 	private string _pending;
 	private bool _checkedSave;
+	internal bool Ready => _checkedSave;
 
 	// Map entities are regenerated from the BSP. Save their live state on the persistent map instance.
 	[Property, Hide]
