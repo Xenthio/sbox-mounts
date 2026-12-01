@@ -24,8 +24,17 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual void ConfigurePush( Maps.PushTrigger trigger ) { }
 	internal virtual bool IsPlayerStart( string name ) => false;
 
-	internal BaseFileSystem FileSystem { get; private set; }
+	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
+	internal virtual void ConfigureNpcPrefab( Npc npc ) { }
+	internal virtual void ConfigureMapNpc( Npc npc, Bsp.Entity entity, string mapPath ) { }
+	internal virtual void ConfigureMapMonster( Maps.Monster monster ) { }
+	internal virtual string GetMapMonsterModel( Bsp.Entity entity ) => null;
+	internal virtual bool ConfigureMapCorpse( Maps.MapBuilder map, GameObject corpse, Bsp.Entity entity ) => false;
+	internal virtual void ConfigureWeaponPickup( GameObject pickup, Bsp.Entity entity ) { }
+	internal virtual Maps.MapAmmoPickup? GetMapAmmoPickup( string name, Bsp.Entity entity ) => null;
+	internal virtual bool IsLoopingSound( string path ) => false;
 
+	internal BaseFileSystem FileSystem { get; private set; }
 	NpcAudio _npcAudio;
 	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
 
@@ -98,7 +107,7 @@ public abstract partial class GameMount : BaseGameMount
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
 			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
-		var gameplayModels = registry.HasEntries || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
+		var gameplayModels = registry is not null || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
 		foreach ( var dir in GameDirs )
 		{
@@ -154,7 +163,7 @@ public abstract partial class GameMount : BaseGameMount
 						continue;
 
 					var modelPath = relativePath.Replace( '\\', '/' );
-					var npc = registry.FindModel( modelPath );
+					var npc = registry?.FindModel( modelPath );
 					var animated = npc is not null || viewModels.Contains( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
@@ -162,7 +171,7 @@ public abstract partial class GameMount : BaseGameMount
 				}
 				else if ( ext == ".wav" )
 				{
-					context.Add( ResourceType.Sound, path, new WavSoundLoader( fullPath ) );
+					context.Add( ResourceType.Sound, path, new WavSoundLoader( fullPath, IsLoopingSound( relativePath.Replace( '\\', '/' ).ToLowerInvariant() ) ) );
 				}
 				else if ( ext == ".mp3" && relativePath.Replace( '\\', '/' ).StartsWith( "media/", StringComparison.OrdinalIgnoreCase ) )
 				{
@@ -181,20 +190,11 @@ public abstract partial class GameMount : BaseGameMount
 
 		MountSurfaces( context );
 		MountDecals( context );
-		if ( registry.HasEntries )
-		{
-			foreach ( var relativePath in SharedNpcModels )
-			{
-				if ( gameplayModels.ContainsKey( relativePath ) || registry.FindModel( relativePath ) is not { } npc ||
-					FindFallbackFile( relativePath ) is not { } path ) continue;
-
-				context.Add( ResourceType.Model, path, new ModelLoader( path, true, npc ) );
-				gameplayModels.Add( relativePath, path );
-			}
-			registry.Mount( context, gameplayModels, originalModels );
-		}
+		registry?.Mount( context, gameplayModels, originalModels );
 		if ( this is HalfLifeMount )
 			context.Add( ResourceType.GameResource, Rifle.GrenadeAmmoPath, new AmmoLoader( "AR grenades", 10 ) );
+		else if ( this is HalfLifeModMount )
+			context.Add( ResourceType.GameResource, Rifle.GrenadeAmmoPath, new AmmoLoader( "AR grenades", 999 ) );
 		if ( weapons.Length > 0 )
 			MountWeapons( context, gameplayModels, weapons );
 		if ( this is HalfLifeMount )
@@ -206,6 +206,7 @@ public abstract partial class GameMount : BaseGameMount
 		IsMounted = true;
 		return Task.CompletedTask;
 	}
+
 
 	private static void MountHalfLifeSuitItems( MountContext context, Dictionary<string, string> models )
 	{
@@ -251,7 +252,6 @@ public abstract partial class GameMount : BaseGameMount
 
 public partial class HalfLifeMount : GameMount
 {
-
 	public override string Ident => "hl1";
 	public override string Title => "Half-Life";
 	public override long AppId => 70;
