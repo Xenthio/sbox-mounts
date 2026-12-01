@@ -25,7 +25,6 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual bool IsPlayerStart( string name ) => false;
 
 	internal BaseFileSystem FileSystem { get; private set; }
-
 	NpcAudio _npcAudio;
 	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
 
@@ -93,12 +92,12 @@ public abstract partial class GameMount : BaseGameMount
 
 		wads.Clear();
 		_sprites.Clear();
-		var registry = new NpcRegistry( Ident );
+		var registry = this is HalfLifeMount or SvenCoopMount ? new NpcRegistry( Ident ) : null;
 		var weapons = Game.TypeLibrary.GetTypes<StudioWeapon>()
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
 			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
-		var gameplayModels = registry.HasEntries || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
+		var gameplayModels = registry is not null || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
 		foreach ( var dir in GameDirs )
 		{
@@ -154,7 +153,7 @@ public abstract partial class GameMount : BaseGameMount
 						continue;
 
 					var modelPath = relativePath.Replace( '\\', '/' );
-					var npc = registry.FindModel( modelPath );
+					var npc = registry?.FindModel( modelPath );
 					var animated = npc is not null || viewModels.Contains( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
@@ -181,7 +180,7 @@ public abstract partial class GameMount : BaseGameMount
 
 		MountSurfaces( context );
 		MountDecals( context );
-		if ( registry.HasEntries )
+		if ( registry?.HasEntries == true )
 		{
 			foreach ( var relativePath in SharedNpcModels )
 			{
