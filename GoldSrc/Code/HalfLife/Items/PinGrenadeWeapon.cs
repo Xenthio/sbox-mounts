@@ -6,16 +6,10 @@ public abstract class PinGrenadeWeapon : StudioWeapon
 	bool _holdingPin, _primed, _redrawing;
 	TimeSince _pinAge;
 	TimeUntil _redrawAt;
-	bool _released, _holdingSecondary;
-
-	internal bool Underhand { get; private set; }
+	bool _released;
 
 	internal abstract string PinSequence { get; }
 	internal virtual string PinSound => null;
-	internal virtual string ThrowSound => null;
-	internal virtual bool HasGrenadesLeft => HasPrimaryAmmo();
-	internal virtual float MinimumPinTime => 0.5f;
-	internal virtual float HeldFuse => float.PositiveInfinity;
 	internal virtual float RedrawDelay => 0.5f;
 	internal abstract string LaunchGrenade( Vector3 origin, Vector3 direction, float pitch, float pinAge );
 
@@ -27,25 +21,20 @@ public abstract class PinGrenadeWeapon : StudioWeapon
 		UsesClips = false;
 	}
 
-	protected bool CanPrime => !_holdingPin && !_primed && !_redrawing && HasPrimaryAmmo();
-	public override bool CanPrimaryAttack() => CanPrime && base.CanPrimaryAttack();
+	public override bool CanPrimaryAttack() => !_holdingPin && !_primed && !_redrawing && base.CanPrimaryAttack();
 	protected override bool OnHolstering( BaseInventoryItem next ) => !_holdingPin && !_primed && base.OnHolstering( next );
 
-	public override void PrimaryAttack() => Prime( false );
-
-	protected void Prime( bool underhand )
+	public override void PrimaryAttack()
 	{
 		_holdingPin = true;
-		_holdingSecondary = underhand;
-		PullPin( underhand );
+		PullPin();
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	void PullPin( bool underhand )
+	void PullPin()
 	{
 		if ( !IsActive || !Owner.IsValid() || _primed || _redrawing || !HasPrimaryAmmo() ) return;
 		_primed = true;
-		Underhand = underhand;
 		_pinAge = 0;
 		ShowAnimation( PinSequence );
 	}
@@ -53,7 +42,7 @@ public abstract class PinGrenadeWeapon : StudioWeapon
 	protected override void Think()
 	{
 		base.Think();
-		if ( !_holdingPin || Input.Down( _holdingSecondary ? "attack2" : "attack1" ) ) return;
+		if ( !_holdingPin || Input.Down( "attack1" ) ) return;
 		_holdingPin = false;
 		ReleasePin();
 	}
@@ -68,10 +57,10 @@ public abstract class PinGrenadeWeapon : StudioWeapon
 	{
 		base.OnUpdate();
 		if ( !Networking.IsHost || !IsActive || !Owner.IsValid() ) return;
-		if ( _primed && (_pinAge >= HeldFuse || (_released && _pinAge >= MinimumPinTime)) ) Throw();
+		if ( _released && _pinAge >= 0.5f ) Throw();
 		if ( !_redrawing || _redrawAt > 0 ) return;
 		_redrawing = false;
-		if ( HasGrenadesLeft ) ShowAnimation( DeploySequence );
+		if ( HasPrimaryAmmo() ) ShowAnimation( DeploySequence );
 		else Inventory.Remove( this );
 	}
 
@@ -82,25 +71,21 @@ public abstract class PinGrenadeWeapon : StudioWeapon
 		var angles = Owner.EyeAngles;
 		angles.pitch = -10 + angles.pitch * (angles.pitch < 0 ? 80f : 100f) / 90;
 		var direction = angles.ToRotation().Forward;
-		var origin = LaunchOrigin( direction );
+		var origin = BulletTrace( new Ray( Owner.EyePosition, direction ), 16, 2 ).Run().EndPosition;
 		var animation = LaunchGrenade( origin, direction, angles.pitch, _pinAge );
 		TakePrimaryAmmo();
-		ShowAnimation( animation, attack: true );
+		ShowAnimation( animation );
 		_redrawing = true;
-		_redrawAt = HasGrenadesLeft ? RedrawDelay : 0.5f;
+		_redrawAt = HasPrimaryAmmo() ? RedrawDelay : 0.5f;
 	}
 
-	internal virtual Vector3 LaunchOrigin( Vector3 direction ) =>
-		BulletTrace( new Ray( Owner.EyePosition, direction ), 16, 2 ).Run().EndPosition;
-
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void ShowAnimation( string name, bool attack = false )
+	void ShowAnimation( string name )
 	{
-		if ( attack )
+		if ( name.StartsWith( "throw" ) )
 		{
 			SetNextPrimaryFire( PrimaryDelay );
 			PostWeaponEvent( WeaponEvents.Attack );
-			if ( ThrowSound is { } throwSound ) PlaySample( throwSound );
 		}
 		if ( name == PinSequence && PinSound is { } sample ) PlaySample( sample );
 		var view = ViewModel?.GetComponent<StudioWeaponView>();

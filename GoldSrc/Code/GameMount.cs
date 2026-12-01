@@ -25,7 +25,6 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual bool IsPlayerStart( string name ) => false;
 
 	internal BaseFileSystem FileSystem { get; private set; }
-
 	NpcAudio _npcAudio;
 	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
 
@@ -93,12 +92,12 @@ public abstract partial class GameMount : BaseGameMount
 
 		wads.Clear();
 		_sprites.Clear();
-		var registry = new NpcRegistry( Ident );
+		var registry = this is HalfLifeMount or ConditionZeroDeletedScenesMount ? new NpcRegistry( Ident ) : null;
 		var weapons = Game.TypeLibrary.GetTypes<StudioWeapon>()
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
 			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
-		var gameplayModels = registry.HasEntries || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
+		var gameplayModels = registry is not null || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
 		foreach ( var dir in GameDirs )
 		{
@@ -154,7 +153,7 @@ public abstract partial class GameMount : BaseGameMount
 						continue;
 
 					var modelPath = relativePath.Replace( '\\', '/' );
-					var npc = registry.FindModel( modelPath );
+					var npc = registry?.FindModel( modelPath );
 					var animated = npc is not null || viewModels.Contains( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
@@ -181,7 +180,7 @@ public abstract partial class GameMount : BaseGameMount
 
 		MountSurfaces( context );
 		MountDecals( context );
-		if ( registry.HasEntries )
+		if ( registry?.HasEntries == true )
 		{
 			foreach ( var relativePath in SharedNpcModels )
 			{
@@ -292,6 +291,45 @@ public class ConditionZeroMount : CounterStrikeMount
 	public override string Title => "Counter-Strike: Condition Zero";
 	public override long AppId => 80;
 	public override IReadOnlyList<string> GameDirs => ["czero_hd", "czero"];
+}
+
+public class ConditionZeroDeletedScenesMount : GameMount
+{
+	static readonly string[] SharedEffectSprites = ["sprites/smoke.spr", "sprites/steam1.spr", "sprites/WXplo1.spr", "sprites/bubble.spr", "sprites/rope.spr", "sprites/laserbeam.spr", "sprites/fexplo.spr"];
+	static readonly string[] SharedEffectModels =
+		[PlacedCharge.TripmineModel, ConditionZeroDeletedScenes.CampaignGunship.RocketModel, ConditionZeroDeletedScenes.CampaignGunship.CrashDebrisModel];
+
+	ConditionZeroDeletedScenes.CampaignSequences _sequences;
+	internal ConditionZeroDeletedScenes.CampaignSequences Sequences => _sequences ??= new( this );
+
+	protected override void Shutdown()
+	{
+		_sequences = null;
+		base.Shutdown();
+	}
+
+	public override string Ident => "czeror";
+	public override string Title => "Counter-Strike: Condition Zero Deleted Scenes";
+	public override long AppId => 100;
+	public override IReadOnlyList<string> GameDirs => ["czeror"];
+	protected override IReadOnlyList<string> SharedNpcModels => [ConditionZeroDeletedScenes.CampaignMiniTurret.Model];
+
+	protected override Task Mount( MountContext context )
+	{
+		foreach ( var relativePath in SharedEffectModels )
+			if ( FindFile( relativePath ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
+				context.Add( ResourceType.Model, path, new ModelLoader( path, true ) );
+		return base.Mount( context );
+	}
+
+	protected override string FindFallbackFile( string relativePath )
+	{
+		var shared = SharedEffectSprites.Concat( SharedNpcModels ).Concat( SharedEffectModels )
+			.FirstOrDefault( path => path.Equals( relativePath, StringComparison.OrdinalIgnoreCase ) );
+		if ( shared is null ) return null;
+		var path = $"valve/{shared}";
+		return FileSystem.FileExists( path ) ? path : null;
+	}
 }
 
 public class RicochetMount : GameMount
