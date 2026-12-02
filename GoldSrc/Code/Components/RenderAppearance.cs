@@ -56,21 +56,36 @@ public sealed class RenderAppearance : Component
 		var tint = RenderMode == 1 ? RenderColor : Color.White;
 		tint.a = RenderMode is 1 or 2 or 3 or 5 ? RenderAmount / 255f : 1f;
 		foreach ( var renderer in Renderers )
-			if ( renderer.IsValid() ) renderer.Tint = tint;
+		{
+			if ( !renderer.IsValid() ) continue;
+			renderer.Tint = tint;
+			renderer.Attributes.Set( "StudioOpacity", tint.a );
+		}
 
 		if ( _lastMode == RenderMode ) return;
 		_lastMode = RenderMode;
-		if ( Blend( RenderMode ) == Blend( InitialMode ) && _copies.Count == 0 ) return;
+		var blend = Blend( RenderMode );
+		var carriedBlend = blend == Blend( InitialMode ) && _copies.Count == 0;
 		foreach ( var slot in Materials )
 		{
 			if ( !slot.Renderer.IsValid() || !slot.Material.IsValid() ) continue;
-			if ( !slot.Material.ShaderName.EndsWith( "goldsrc_generic.shader", StringComparison.OrdinalIgnoreCase ) )
+			var shader = System.IO.Path.GetFileNameWithoutExtension( slot.Material.ShaderName );
+			var studio = string.Equals( shader, "goldsrc", StringComparison.OrdinalIgnoreCase );
+			if ( carriedBlend && (!studio || blend == 0) ) continue;
+			if ( !studio && !string.Equals( shader, "goldsrc_generic", StringComparison.OrdinalIgnoreCase ) )
 			{
 				if ( !_warnedMode )
 				{
 					_warnedMode = true;
 					Log.Trace( $"GoldSrc: '{GameObject.Name}' cannot change blending for shader '{slot.Material.ShaderName}'." );
 				}
+				continue;
+			}
+			// Studio textures can be additive on their own. Returning to normal restores their original material.
+			if ( studio && blend == 0 )
+			{
+				if ( _copies.TryGetValue( slot, out var previous ) && slot.Renderer.Materials.GetOverride( slot.Index ) == previous )
+					slot.Renderer.Materials.SetOverride( slot.Index, slot.OriginalOverride );
 				continue;
 			}
 			if ( !_copies.TryGetValue( slot, out var copy ) )
@@ -80,9 +95,17 @@ public sealed class RenderAppearance : Component
 					throw new InvalidOperationException( $"Could not copy GoldSrc material '{slot.Material.Name}'." );
 				_copies.Add( slot, copy );
 			}
-			copy.SetFeature( "F_ADDITIVE_BLEND", 0 );
-			copy.SetFeature( "F_TRANSLUCENT", Blend( RenderMode ) == 0 ? 0 : 1 );
-			copy.SetFeature( "F_ADDITIVE_BLEND", Blend( RenderMode ) == 2 ? 1 : 0 );
+			if ( studio )
+			{
+				copy.SetFeature( "F_ADDITIVE", blend == 2 ? 1 : 0 );
+				copy.SetFeature( "F_STUDIO_FADE", blend == 1 ? 1 : 0 );
+			}
+			else
+			{
+				copy.SetFeature( "F_ADDITIVE_BLEND", 0 );
+				copy.SetFeature( "F_TRANSLUCENT", blend == 0 ? 0 : 1 );
+				copy.SetFeature( "F_ADDITIVE_BLEND", blend == 2 ? 1 : 0 );
+			}
 			slot.Renderer.Materials.SetOverride( slot.Index, copy );
 		}
 	}
@@ -91,6 +114,8 @@ public sealed class RenderAppearance : Component
 
 	protected override void OnDisabled()
 	{
+		foreach ( var renderer in Renderers )
+			if ( renderer.IsValid() ) renderer.Attributes.Set( "StudioOpacity", 1f );
 		foreach ( var (slot, copy) in _copies )
 			if ( slot.Renderer.IsValid() && slot.Renderer.Materials.GetOverride( slot.Index ) == copy )
 				slot.Renderer.Materials.SetOverride( slot.Index, slot.OriginalOverride );

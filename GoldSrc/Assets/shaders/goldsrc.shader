@@ -121,7 +121,7 @@ PS
 
 		if ( S_FULLBRIGHT || S_ADDITIVE )
 		{
-			m.Emission = m.Albedo;
+			m.Emission = m.Albedo * (S_ADDITIVE ? g_flStudioOpacity : 1);
 			m.Albedo = 0;
 		}
 
