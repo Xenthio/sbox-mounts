@@ -27,6 +27,7 @@ public abstract partial class GameMount : BaseGameMount
 	};
 
 	internal virtual Maps.MapEntity CreatePointEntity( Bsp.Entity entity ) => null;
+	internal virtual bool IsLoopingSound( string path ) => false;
 	internal virtual void ConfigurePush( Maps.PushTrigger trigger ) { }
 	internal virtual bool IsPlayerStart( string name ) => false;
 
@@ -167,7 +168,8 @@ public abstract partial class GameMount : BaseGameMount
 				}
 				else if ( ext == ".wav" )
 				{
-					context.Add( ResourceType.Sound, path, new WavSoundLoader( fullPath ) );
+					var soundPath = relativePath.Replace( '\\', '/' ).ToLowerInvariant();
+					context.Add( ResourceType.Sound, path, new WavSoundLoader( fullPath, IsLoopingSound( soundPath ) ) );
 				}
 				else if ( ext == ".mp3" && relativePath.Replace( '\\', '/' ).StartsWith( "media/", StringComparison.OrdinalIgnoreCase ) )
 				{
