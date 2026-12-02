@@ -81,7 +81,7 @@ partial class MapBuilder
 	private void ApplyPickupSequence( GameObject pickup, Entity entity )
 	{
 		if ( pickup.GetComponent<SkinnedModelRenderer>( true ) is not { } renderer ||
-			Host.GetByPath( renderer.Model.ResourcePath ) is not ModelLoader loader ) return;
+			renderer.Model?.ResourcePath is not { } path || Host.GetByPath( path ) is not ModelLoader loader ) return;
 		var index = entity.GetInt( "sequence" );
 		var clip = loader.Sequences.ElementAtOrDefault( index ) ?? loader.Sequences.FirstOrDefault();
 		if ( clip is null ) return;

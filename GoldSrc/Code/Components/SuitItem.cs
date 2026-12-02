@@ -29,7 +29,9 @@ public sealed class SuitItem : MapEntity, Component.ITriggerListener
 		switch ( Item )
 		{
 			case "item_suit" when !suit.IsValid():
-				player.GameObject.AddComponent<HevSuit>().Speak( ShortLogon ? "!HEV_A0" : "!HEV_AAx" );
+				var equipped = player.GameObject.AddComponent<HevSuit>();
+				equipped.SoundMount = SoundMount;
+				equipped.Speak( ShortLogon ? "!HEV_A0" : "!HEV_AAx" );
 				break;
 			case "item_battery" when suit.IsValid() && vitals.Armour < 100:
 				vitals.Armour = System.Math.Min( 100, vitals.Armour + (ArmourCharge ?? (Skill >= 3 ? 10 : 15)) );
