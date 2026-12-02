@@ -95,6 +95,38 @@ public partial class OpposingForceMount
 		return flag;
 	}
 
+	private CtfPowerup CreateCtfPowerup( Entity entity )
+	{
+		var (kind, model) = entity.ClassName switch
+		{
+			"item_ctflongjump" => (CtfPowerupKind.JumpPack, "w_jumppack"),
+			"item_ctfportablehev" => (CtfPowerupKind.Shield, "w_porthev"),
+			"item_ctfregeneration" => (CtfPowerupKind.Health, "w_health"),
+			"item_ctfaccelerator" => (CtfPowerupKind.Accelerator, "w_accelerator"),
+			"item_ctfbackpack" => (CtfPowerupKind.Backpack, "w_backpack"),
+			_ => (default, null)
+		};
+		if ( model is null ) return null;
+
+		var go = new GameObject( true, entity.ClassName ) { WorldPosition = entity.Origin, NetworkMode = NetworkMode.Object };
+		var pickup = go.AddComponent<CtfPowerup>();
+		pickup.Kind = kind;
+		pickup.Team = ReadCtfTeam( entity );
+		pickup.Home = entity.Origin;
+		pickup.StartAtMarker = (entity.SpawnFlags & 4) != 0;
+		pickup.StayAtHome = (entity.SpawnFlags & 8) != 0;
+		if ( FindMountPath( $"models/{model}.mdl" ) is { } path )
+		{
+			var renderer = go.AddComponent<SkinnedModelRenderer>( false );
+			renderer.Model = Model.Load( $"mount://{Ident}/{path}.vmdl" );
+			renderer.UseAnimGraph = false;
+			renderer.Sequence.Name = "idle";
+			renderer.Sequence.Looping = true;
+			pickup.Renderer = renderer;
+		}
+		return pickup;
+	}
+
 	internal static CtfControlTrigger CreateCtfControl( GameObject go, Entity entity )
 	{
 		var control = go.AddComponent<CtfControlTrigger>();

@@ -25,6 +25,7 @@ public sealed class CtfMatch : MapEntity
 	private readonly Dictionary<PlayerController, CtfTeam> _placed = [];
 	private readonly Dictionary<CtfTeam, CtfSpawn> _lastSpawn = [];
 	private TimeUntil _nextRosterCheck;
+	private CtfPowerupSpawn _lastPowerupSpawn;
 
 	protected override void OnUpdate()
 	{
@@ -71,6 +72,26 @@ public sealed class CtfMatch : MapEntity
 
 		foreach ( var flag in Map.Entities.OfType<CtfFlag>() )
 			if ( flag.IsValid() ) flag.Tick( this, players );
+		foreach ( var pickup in Map.Entities.OfType<CtfPowerup>() )
+			if ( pickup.IsValid() ) pickup.Tick( this, players );
+	}
+
+	internal Vector3 ChoosePowerupSpawn( CtfPowerup pickup )
+	{
+		if ( pickup.StayAtHome ) return pickup.Home;
+		var loose = Map.Entities.OfType<CtfPowerup>().Where( p => p.IsValid() && p != pickup && p.Available ).ToArray();
+		var available = Map.Entities.OfType<CtfPowerupSpawn>().Where( start => start.IsValid() && start.Active
+			&& loose.All( p => p.WorldPosition.DistanceSquared( start.WorldPosition ) >= SpawnClearance * SpawnClearance ) ).ToArray();
+		if ( available.Length == 0 ) return pickup.Home;
+		var lead = BlackMesaScore - OpposingForceScore;
+		var trailing = lead > 0 ? CtfTeam.OpposingForce : CtfTeam.BlackMesa;
+		var deficit = Math.Abs( lead );
+		var preferred = deficit == 0 ? available : available.Where( start => start.Team == trailing || deficit == 1 && start.Team == CtfTeam.Any ).ToArray();
+		var choices = preferred.Length == 0 ? available : preferred;
+		var alternatives = choices.Where( start => start != _lastPowerupSpawn ).ToArray();
+		if ( alternatives.Length > 0 ) choices = alternatives;
+		_lastPowerupSpawn = choices[Game.Random.Int( 0, choices.Length - 1 )];
+		return _lastPowerupSpawn.WorldPosition;
 	}
 
 	internal CtfFlag CarriedBy( GameObject player ) =>
