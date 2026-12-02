@@ -74,6 +74,8 @@ public abstract partial class GameMount : BaseGameMount
 		return FindFallbackFile( relativePath );
 	}
 
+	internal virtual bool IsAnimatedGameplayModel( string relativePath ) => false;
+
 	protected virtual string FindFallbackFile( string relativePath ) => null;
 
 	/// <summary>
@@ -157,7 +159,7 @@ public abstract partial class GameMount : BaseGameMount
 
 					var modelPath = relativePath.Replace( '\\', '/' );
 					var npc = registry?.FindModel( modelPath );
-					var animated = npc is not null || viewModels.Contains( modelPath );
+					var animated = npc is not null || viewModels.Contains( modelPath ) || IsAnimatedGameplayModel( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
 					if ( this is HalfLifeMount && dir == "valve" ) originalModels[modelPath] = path;
