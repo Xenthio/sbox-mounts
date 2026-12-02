@@ -2,11 +2,12 @@ using Sandbox.Animation;
 
 namespace Source1;
 
-/// <summary>Transfers ValveBiped upper-body motion to the Sandbox human skeleton.</summary>
+/// <summary>Transfers ValveBiped poses to the Sandbox human skeleton.</summary>
 internal sealed class HumanHoldRetarget
 {
 	readonly Skeleton _source;
 	readonly Skeleton _human;
+	readonly bool _fullBody;
 	readonly int[] _sourceBones;
 	readonly int _sourcePelvis;
 	readonly int _weaponBone;
@@ -15,10 +16,11 @@ internal sealed class HumanHoldRetarget
 	readonly Rotation[] _bindFrames;
 	readonly Rotation _humanToSourceBind;
 
-	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone, bool leftHandWeapon )
+	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone, bool leftHandWeapon, bool fullBody = false )
 	{
 		_leftHandWeapon = leftHandWeapon;
 		_source = source;
+		_fullBody = fullBody;
 		_human = human;
 		var pairs = new Dictionary<string, string>
 		{
@@ -26,8 +28,16 @@ internal sealed class HumanHoldRetarget
 			["neck_0"] = "Neck1", ["head"] = "Head1"
 		};
 
+		if ( fullBody ) pairs["pelvis"] = "Pelvis";
 		foreach ( var side in new[] { "L", "R" } )
 		{
+			if ( fullBody )
+			{
+				pairs[$"leg_upper_{side}"] = $"{side}_Thigh";
+				pairs[$"leg_lower_{side}"] = $"{side}_Calf";
+				pairs[$"ankle_{side}"] = $"{side}_Foot";
+				pairs[$"ball_{side}"] = $"{side}_Toe0";
+			}
 			pairs[$"clavicle_{side}"] = $"{side}_Clavicle";
 			pairs[$"arm_upper_{side}"] = $"{side}_UpperArm";
 			pairs[$"arm_lower_{side}"] = $"{side}_Forearm";
@@ -90,6 +100,12 @@ internal sealed class HumanHoldRetarget
 		}
 	}
 
+	internal Rotation BoneRotationOffset( string name )
+	{
+		var bone = _human.Bones.First( b => b.Name == name );
+		return _source.Bones[_sourceBones[bone.Index]].Transform.Rotation.Inverse * _bindFrames[bone.Index] * bone.Transform.Rotation;
+	}
+
 	internal Clip BakePose( Clip clip, Clip idle = null, Clip relativeTo = null, System.Action<ClipBuilder> addEvents = null )
 	{
 		var builder = new ClipBuilder { Skeleton = _human, IsAdditive = relativeTo is not null };
@@ -136,9 +152,9 @@ internal sealed class HumanHoldRetarget
 					// Keep the human's bone lengths and the local offsets of unmapped twist bones.
 					var delta = sourcePose[index].Rotation * _source.Bones[index].Transform.Rotation.Inverse;
 					var rotation = delta * _bindFrames[bone.Index];
-					if ( bone.Name == "spine_0" )
+					if ( !_fullBody && bone.Name == "spine_0" )
 						rotation = hips.Inverse * rotation;
-					else if ( bone.Name == "spine_1" )
+					else if ( !_fullBody && bone.Name == "spine_1" )
 						rotation = Rotation.Slerp( hips.Inverse, Rotation.Identity, 0.5f ) * rotation;
 					rotation *= bone.Transform.Rotation;
 					var child = _limbChild[bone.Index];
@@ -149,6 +165,7 @@ internal sealed class HumanHoldRetarget
 						rotation = Rotation.FromToRotation( rotation * _human.Bones[child].LocalTransform.Position.Normal, direction.Normal ) * rotation;
 					}
 					local = local.WithRotation( parent.Rotation.Inverse * rotation );
+					if ( _fullBody && index == _sourcePelvis ) local = local.WithPosition( parent.PointToLocal( sourcePose[index].Position ) );
 				}
 				if ( bone.Index == hold.Index )
 				{

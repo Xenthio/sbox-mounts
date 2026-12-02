@@ -12,7 +12,6 @@ public sealed class Mount : SourceGameMount
 	internal override string TriggerTag( string className ) => className == "func_bomb_target" ? C4.SiteTag : null;
 	internal override IEnumerable<string> PlayerStartClasses => ["info_player_logo"];
 	public override string Ident => "css";
-	internal override bool UseScriptBuckets => false;
 	internal override float ViewModelFov => 74;
 
 	internal override string WeaponHoldName( string name, SourceModelWeaponData script ) => script?.PlayerAnimationExtension?.ToLowerInvariant();

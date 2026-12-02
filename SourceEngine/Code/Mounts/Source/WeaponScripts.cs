@@ -7,9 +7,11 @@ public abstract partial class SourceGameMount
 	private void ReadWeaponScripts( MountContext context, FileIndex files )
 	{
 		files.Weapons.Clear();
+		files.WeaponClasses.Clear();
 		var skill = ReadSkillConfigs( context, files );
 		var ammoResources = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
 		var waveEvents = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
+		var iconFile = WeaponIconLookup( files.Files );
 		var hudFonts = new Lazy<HudFonts>( () => ReadHudFonts( files ) );
 		foreach ( var entry in WeaponScriptFiles( files ) )
 		{
@@ -21,14 +23,16 @@ public abstract partial class SourceGameMount
 				var root = WeaponScript.Parse( WeaponScript.Decode( bytes, entry.Key, WeaponScriptKey ), entry.Key );
 				foreach ( var (path, hud, data) in WeaponDefinitions( root, entry.Key, skill ) )
 				{
-					data.Icon = MountWeaponIcon( context, files, path, SourceHudTexture.Read( root, hud ) ?? SourceHudTexture.Read( root, hud + "_s" ), hudFonts )
+					data.Icon = MountWeaponIcon( context, files, path, SourceHudTexture.Read( root, hud ), hudFonts )
+						?? MountWeaponIcon( context, files, path, SourceHudTexture.Read( root, hud + "_s" ), hudFonts )
 						?? MountScriptIcon( context, path, root );
-					if ( data.Icon is null && WeaponIconFile( data.ClassName ) is { } icon && files.Files.ContainsKey( icon ) )
+					if ( data.Icon is null && iconFile?.Invoke( data.ClassName ) is { } icon && files.Files.ContainsKey( icon ) )
 						data.Icon = $"mount://{Ident}/{icon}.vtex";
 					data.PrimaryAmmoResource = AmmoResource( context, data.PrimaryAmmo );
 					data.SecondaryAmmoResource = AmmoResource( context, data.SecondaryAmmo );
 					RegisterWeaponSounds( context, data, entry.Key, waveEvents );
 					context.Add( ResourceType.Text, path + ".json", new WeaponScriptLoader( data ) );
+					files.WeaponClasses[data.ClassName] = data;
 					foreach ( var model in new[] { data.ViewModel, data.WorldModel }.Where( x => x is not null ).Distinct() )
 					{
 						if ( !files.Weapons.TryGetValue( model, out var definitions ) ) files.Weapons.Add( model, definitions = [] );
@@ -120,7 +124,7 @@ public abstract partial class SourceGameMount
 	/// <summary>The pickup title and fallback reserve limit for a weapon script's ammo type.</summary>
 	private protected virtual (string Title, int? Capacity) AmmoDefaults( string ammo ) => (ammo.ToTitleCase(), null);
 
-	internal virtual string WeaponIconFile( string weaponClass ) => null;
+	internal virtual Func<string, string> WeaponIconLookup( IReadOnlyDictionary<string, SourceFile> files ) => null;
 
 	protected virtual string WeaponScriptPrefix => "scripts/weapon_";
 
@@ -129,7 +133,8 @@ public abstract partial class SourceGameMount
 	internal string WeaponScriptClass( string name )
 	{
 		var prefix = Path.GetFileName( WeaponScriptPrefix );
-		return string.IsNullOrEmpty( prefix ) ? $"weapon_{name}" : prefix + name;
+		if ( string.IsNullOrEmpty( prefix ) ) prefix = "weapon_";
+		return name.StartsWith( prefix, StringComparison.OrdinalIgnoreCase ) ? name : prefix + name;
 	}
 
 	// Source reads a plain .txt script in preference to its encrypted .ctx counterpart.
@@ -146,18 +151,15 @@ public abstract partial class SourceGameMount
 	internal SourceModelWeaponData FindWeaponScript( string view, string world, string fallback, string weaponClass = null )
 	{
 		using var files = AcquireIndex();
-		// The named class's own script first, under whichever model: Titanfall's XO-16 shorty shares Monarch's models.
-		return ByClass( world ) ?? ByClass( view ) ?? ByClass( fallback ) ?? Find( view ) ?? Find( world ) ?? Find( fallback );
-
-		SourceModelWeaponData ByClass( string model ) => weaponClass is null || model is null || !files.Weapons.TryGetValue( model, out var scripts ) ? null
-			: scripts.Find( x => x.ClassName == weaponClass );
+		// A prefab can replace both script models, or share them with another weapon.
+		if ( weaponClass is not null && files.WeaponClasses.TryGetValue( weaponClass, out var exact ) ) return exact;
+		return Find( view ) ?? Find( world ) ?? Find( fallback );
 
 		SourceModelWeaponData Find( string model )
 		{
 			if ( model is null || !files.Weapons.TryGetValue( model, out var scripts ) ) return null;
 			// NPC weapons can share a viewmodel with a player weapon.
-			return scripts.Find( x => x.ClassName == weaponClass )
-				?? scripts.Find( x => x.WorldModel == world )
+			return scripts.Find( x => x.WorldModel == world )
 				?? scripts.Find( x => x.ClassName.StartsWith( "weapon_", StringComparison.OrdinalIgnoreCase )
 					&& x.ViewModel?.EndsWith( "/v_" + x.ClassName["weapon_".Length..] + ".mdl", StringComparison.OrdinalIgnoreCase ) == true )
 				?? scripts.FirstOrDefault();
