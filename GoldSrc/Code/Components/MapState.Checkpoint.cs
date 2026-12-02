@@ -38,6 +38,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public MonsterMaker.SavedMaker Maker { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
 		public BrushTurret.SavedGun BrushTurret { get; set; }
+		public HalfLife.PlacedCharge.SavedMine Mine { get; set; }
 	}
 
 	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script );
@@ -121,6 +122,8 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			if ( entity.EntityIndex < 0 || entity.EntityIndex == _savingTrigger ) continue;
 			var entry = new SavedEntity { Transform = entity.WorldTransform, ColliderEnabled = entity.GetComponent<Collider>( true )?.Enabled ?? true };
 			data.Entities[entity.EntityIndex] = entry;
+			if ( entity.GetComponent<HalfLife.PlacedCharge>( true ) is { IsMine: true, FindMineSupport: true } mine )
+				entry.Mine = mine.CaptureMine( player );
 			switch ( entity )
 			{
 				case WallCharger charger: entry.Count = charger.Juice; break;
@@ -172,6 +175,11 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			if ( !entity.IsValid() || entity.EntityIndex < 0 ) continue;
 			if ( !data.Entities.TryGetValue( entity.EntityIndex, out var entry ) ) { entity.Kill(); continue; }
 			if ( entity.GetComponent<Collider>( true ) is {} collider ) collider.Enabled = entry.ColliderEnabled;
+			if ( entry.Mine is { } saved && entity.GetComponent<HalfLife.PlacedCharge>( true ) is { IsMine: true, FindMineSupport: true } mine )
+			{
+				mine.WorldTransform = entry.Transform;
+				mine.RestoreMine( saved, player );
+			}
 			switch ( entity )
 			{
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;

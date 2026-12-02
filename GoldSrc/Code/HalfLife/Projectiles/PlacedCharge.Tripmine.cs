@@ -13,7 +13,8 @@ public sealed partial class PlacedCharge
 	bool Armed => BeamFraction >= 0;
 	LineRenderer _beam;
 	GameObject _support;
-	Transform _supportPose;
+	Transform? _supportPose;
+	bool _restoredMine;
 	SoundHandle _chargeSound;
 
 	internal static void Attach( PlayerController player, SceneTraceResult hit )
@@ -47,7 +48,7 @@ public sealed partial class PlacedCharge
 
 	protected override void OnStart()
 	{
-		if ( !IsMine ) return;
+		if ( !IsMine || _restoredMine ) return;
 		_arm = MineArmTime;
 		if ( FindMineSupport ) _nextCheck = 0.2f;
 		BeamChanged( BeamFraction, BeamFraction );
@@ -56,6 +57,11 @@ public sealed partial class PlacedCharge
 	void BeamChanged( float before, float after )
 	{
 		if ( GetComponent<BoxCollider>() is { } collider ) collider.IsTrigger = after < 0;
+		if ( before != after && _beam.IsValid() )
+		{
+			_beam.GameObject.Destroy();
+			_beam = null;
+		}
 	}
 
 
@@ -91,6 +97,28 @@ public sealed partial class PlacedCharge
 		renderer.Sequence.Name = pose;
 	}
 
+	internal sealed record SavedMine( float ArmIn, float CheckIn, float? DetonateIn, float Health, bool Disarmed,
+		float Beam, Transform? SupportPose, bool PlayerAttacker );
+
+	internal SavedMine CaptureMine( PlayerController player ) => new( _arm, _nextCheck,
+		_detonateAt is { } fuse ? (float)fuse : null, _mineHealth, _disarmed, BeamFraction,
+		_supportPose, Thrower.IsValid() && Thrower == player?.GameObject );
+
+	internal void RestoreMine( SavedMine saved, PlayerController player )
+	{
+		_restoredMine = true;
+		_arm = saved.ArmIn;
+		_nextCheck = saved.CheckIn;
+		_detonateAt = saved.DetonateIn is { } fuse ? (TimeUntil)fuse : null;
+		_mineHealth = saved.Health;
+		_disarmed = saved.Disarmed;
+		Thrower = saved.PlayerAttacker ? player?.GameObject : null;
+		_support = null;
+		_supportPose = saved.SupportPose;
+		BeamFraction = saved.Beam;
+	}
+
+
 	void CheckMine()
 	{
 		if ( _detonateAt is { } delay )
@@ -115,10 +143,11 @@ public sealed partial class PlacedCharge
 			_support = backing.GameObject;
 			if ( !_support.IsValid() )
 			{
-				GameObject.Destroy();
+				if ( Armed ) TriggerMine();
+				else GameObject.Destroy();
 				return;
 			}
-			_supportPose = _support.WorldTransform;
+			_supportPose ??= _support.WorldTransform;
 		}
 		if ( _support is not null && (!_support.IsValid() || _support.WorldTransform != _supportPose) )
 		{
