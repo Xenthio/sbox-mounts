@@ -98,7 +98,8 @@ partial class MapBuilder
 			or "func_conveyor" or "func_buyzone" or "func_detail";
 		var aggregate = isStatic && string.IsNullOrEmpty( entity.TargetName );
 		var geometry = GetBrushGeometry( bsp, bspModel, modelIndex, center, blend, surfaceOverride, aggregate );
-		if ( geometry.IsEmpty )
+		// Maps can use a named button made entirely of tool faces as an I/O relay.
+		if ( geometry.IsEmpty && !(className is "func_button" or "func_rot_button" && !string.IsNullOrEmpty( entity.TargetName )) )
 			return;
 
 		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = isStatic };
