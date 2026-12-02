@@ -128,7 +128,8 @@ public sealed partial class BrushTurret : MapEntity
 		_motion = default;
 		var muzzle = Muzzle;
 		var targeting = GetComponent<MountedGunTargeting>();
-		var target = targeting.IsValid() ? targeting.FindTarget( this ) : SelectPlayer( muzzle )?.GameObject;
+		var player = targeting.IsValid() ? null : SelectPlayer( muzzle );
+		var target = targeting.IsValid() ? targeting.FindTarget( this ) : player?.GameObject;
 		_nextThink = target.IsValid() ? 0.1f : targeting?.IdleInterval ?? 2f;
 		if ( !target.IsValid() )
 		{
@@ -136,7 +137,7 @@ public sealed partial class BrushTurret : MapEntity
 			return;
 		}
 
-		var eyes = Npc.TargetEyePosition( target );
+		var eyes = player?.EyePosition ?? Npc.TargetEyePosition( target );
 		var distance = eyes.Distance( muzzle );
 		if ( distance < MinimumRange || MaximumRange > 0 && distance > MaximumRange )
 		{
