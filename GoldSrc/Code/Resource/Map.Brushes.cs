@@ -71,7 +71,7 @@ partial class MapBuilder
 			return;
 		}
 
-		if ( className == "func_tankcontrols" && Host.SupportsMountedGuns )
+		if ( Host.SupportsMountedGuns && Host.ResolveMountedGunClass( className ) == "func_tankcontrols" )
 		{
 			AddTurretControls( entity, bspModel.Mins, bspModel.Maxs );
 			return;
