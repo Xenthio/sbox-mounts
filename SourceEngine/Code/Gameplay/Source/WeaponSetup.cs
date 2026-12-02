@@ -68,20 +68,6 @@ sealed class WeaponSetup
 		}
 	}
 
-	/// <summary>
-	/// The weapon's mounted HUD icon, kept as its DisplayIcon. Also for a weapon nothing has configured yet:
-	/// one picked up before its mount was ready, or a plain melee weapon.
-	/// </summary>
-	public Texture Icon( Weapon weapon )
-	{
-		if ( !weapon.IsValid() ) return null;
-		Data ??= ReadData( weapon );
-		var icon = Data?.Icon;
-		if ( icon is null || Sandbox.Mounting.Directory.Get( MountContent.Of( icon ) )?.GetByPath( icon ) is null ) return null;
-		weapon.DisplayIcon = Texture.Load( icon );
-		return weapon.DisplayIcon;
-	}
-
 	internal static string PrimaryAmmo( BaseCombatWeapon weapon )
 	{
 		var setup = Of( weapon );
@@ -98,14 +84,12 @@ sealed class WeaponSetup
 			weapon.ViewModelPrefab.GetComponentInChildren<ViewModel>()?.WeaponClass );
 	}
 
-	internal static void ApplyInventoryData( BaseCombatWeapon weapon, SourceModelWeaponData data, SourceGameMount mount )
+	internal static void ApplyInventoryData( BaseCombatWeapon weapon, SourceModelWeaponData data )
 	{
 		if ( data is null ) return;
-		if ( mount?.UseScriptBuckets != false )
-		{
-			weapon.PreferredSlot = data.Bucket;
-			if ( data.BucketPosition is { } position ) weapon.SlotOrder = position;
-		}
+		if ( !Application.IsDedicatedServer && weapon.DisplayIcon is null && data.Icon is { } icon )
+			weapon.DisplayIcon = Texture.Load( icon );
+		if ( data.BucketPosition is { } position ) weapon.SlotOrder = position;
 		if ( data.Weight is { } weight ) weapon.Value = weight;
 		if ( data.PrimaryAmmoResource is { } primary ) weapon.PrimaryAmmoType = GameResource.Load<BaseAmmoResource>( primary );
 		if ( data.SecondaryAmmoResource is { } secondary ) weapon.SecondaryAmmoType = GameResource.Load<BaseAmmoResource>( secondary );
@@ -121,9 +105,7 @@ sealed class WeaponSetup
 	static void ApplyAmmo( BaseCombatWeapon weapon, SourceModelWeaponData data )
 	{
 		if ( data is null ) return;
-		ApplyInventoryData( weapon, data, Sandbox.Mounting.Directory.Get( MountContent.OfWeapon( weapon ) ) as SourceGameMount );
-		if ( weapon.DisplayIcon is null && data.Icon is { } icon && Sandbox.Mounting.Directory.Get( MountContent.Of( icon ) )?.GetByPath( icon ) is not null )
-			weapon.DisplayIcon = Texture.Load( icon );
+		ApplyInventoryData( weapon, data );
 		// Counter-Strike scripts carry fire rate and ballistics; HL2 keeps them in code, so its catalog supplies them.
 		if ( data.CycleTime is { } cycle ) weapon.PrimaryDelay = weapon is Weapon mounted ? mounted.ScriptCycleTime( cycle ) : cycle;
 		if ( data.FullAuto is { } automatic ) weapon.PrimaryAutomatic = automatic;

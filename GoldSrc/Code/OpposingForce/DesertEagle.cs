@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Desert Eagle" ), Category( "Opposing Force" )]
-[WeaponPickup( "desert_eagle", "357", 36, ClassName = "eagle", Mount = "opfor", AmmoMount = "hl1", Bucket = 1, Weight = 15 )]
+[WeaponPickup( "desert_eagle", "357", 36, WeaponBucket.Sidearm, 2, ClassName = "eagle", Mount = "opfor", AmmoMount = "hl1", SelectionBucket = 1, Weight = 15 )]
 public sealed class DesertEagle : BulletWeapon
 {
 	private const float ToggleDelay = 0.5f;

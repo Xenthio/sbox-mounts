@@ -81,10 +81,20 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 		_lens ??= Texture.Load( "mount://l4d/materials/vgui/hud/scope_sniper_ul.vtf.vtex" );
 		if ( !_lens.IsValid() ) return;
 
-		var half = Scene.Camera.ScreenRect.Size * 0.5f;
+		var size = Scene.Camera.ScreenRect.Size;
+		var center = size * 0.5f;
+		// The four quadrants form a 4:3 image with a circular lens.
+		var half = new Vector2( center.y * (4f / 3f), center.y );
 		using var scope = painter.Scope();
+		painter.Translate( center );
+		if ( center.x > half.x )
+		{
+			painter.Stroke = Stroke.None;
+			painter.Fill = Color.Black;
+			painter.Rect( new Rect( -center, new Vector2( center.x - half.x, size.y ) ) );
+			painter.Rect( new Rect( half.x, -center.y, center.x - half.x, size.y ) );
+		}
 		painter.BlendMode = BlendMode.Multiply;
-		painter.Translate( half );
 		for ( var x = -1; x <= 1; x += 2 )
 			for ( var y = -1; y <= 1; y += 2 )
 			{

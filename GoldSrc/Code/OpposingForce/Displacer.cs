@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Displacer" ), Category( "Opposing Force" )]
-[WeaponPickup( "displacer", "uranium", 100, Mount = "opfor", AmmoMount = "hl1", Bucket = 5, Weight = 10 )]
+[WeaponPickup( "displacer", "uranium", 100, WeaponBucket.Explosive, 7, Mount = "opfor", AmmoMount = "hl1", SelectionBucket = 5, Weight = 10 )]
 public sealed class Displacer : StudioWeapon
 {
 	private const int ShotCost = 20, WarpCost = 60;

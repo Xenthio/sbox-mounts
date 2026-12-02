@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Shock Roach" ), Category( "Opposing Force" )]
-[WeaponPickup( "shock", "stuff", 10, ClassName = "shockrifle", PickupModel = "w_shock_rifle", Mount = "opfor", Bucket = 6, Weight = 15 )]
+[WeaponPickup( "shock", "stuff", 10, WeaponBucket.Primary, 5, ClassName = "shockrifle", PickupModel = "w_shock_rifle", Mount = "opfor", SelectionBucket = 6, Weight = 15 )]
 public sealed class ShockRifle : ProjectileWeapon
 {
 	internal const string PickupPath = "mount://opfor/entities/items/weapon_shockrifle.prefab";

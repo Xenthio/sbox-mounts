@@ -4,7 +4,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "M249" ), Category( "Opposing Force" )]
-[WeaponPickup( "saw", MachineGun.AmmoPool, 200, ClassName = "m249", Mount = "opfor", Bucket = 5, Weight = 20 )]
+[WeaponPickup( "saw", MachineGun.AmmoPool, 200, WeaponBucket.Primary, 4, ClassName = "m249", Mount = "opfor", SelectionBucket = 5, Weight = 20 )]
 public sealed class MachineGun : OpposingForceRifle
 {
 	internal const string AmmoPool = "556";

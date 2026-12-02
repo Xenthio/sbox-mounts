@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Penguins" ), Category( "Opposing Force" )]
-[WeaponPickup( "penguin", "penguins", 9, PickupModel = "w_penguinnest", Mount = "opfor", Bucket = 4, Weight = 5 )]
+[WeaponPickup( "penguin", "penguins", 9, WeaponBucket.Explosive, 5, PickupModel = "w_penguinnest", Mount = "opfor", SelectionBucket = 4, Weight = 5 )]
 public sealed class PenguinWeapon : ClassicSnarkWeapon
 {
 	internal override string CreaturePrefab => "mount://opfor/entities/npcs/monster_penguin.prefab";

@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "M40A1" ), Category( "Opposing Force" )]
-[WeaponPickup( "m40a1", SniperRifle.AmmoPool, 15, ClassName = "sniperrifle", Mount = "opfor", Bucket = 5, Weight = 10 )]
+[WeaponPickup( "m40a1", SniperRifle.AmmoPool, 15, WeaponBucket.ShotgunOrPrecision, 3, ClassName = "sniperrifle", Mount = "opfor", SelectionBucket = 5, Weight = 10 )]
 public sealed class SniperRifle : OpposingForceRifle
 {
 	internal const string AmmoPool = "762";

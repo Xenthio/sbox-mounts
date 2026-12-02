@@ -351,8 +351,6 @@ public abstract class Weapon : BaseCombatWeapon
 		ShowStandalone();
 	}
 
-	TimeSince _sinceIconAttempt = 10;
-
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
@@ -362,13 +360,6 @@ public abstract class Weapon : BaseCombatWeapon
 		// The initial inventory snapshot can equip the proxy before its holder has a renderer.
 		if ( IsProxy && !WorldModel.IsValid() && IsActive && WorldModelPrefab.IsValid() && HolderRenderer.IsValid() )
 			CreateWorldModel();
-
-		// The HUD icon comes from the mounted weapon script, which may not be readable until its game has mounted
-		if ( DisplayIcon is null && _sinceIconAttempt > 1 )
-		{
-			_sinceIconAttempt = 0;
-			Setup.Icon( this );
-		}
 	}
 
 	protected override void OnShootEffects( ShotEffect shot )

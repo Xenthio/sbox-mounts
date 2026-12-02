@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Barnacle Grapple" ), Category( "Opposing Force" )]
-[WeaponPickup( "bgrap", null, 0, ClassName = "grapple", Mount = "opfor", Bucket = 0, Weight = 21 )]
+[WeaponPickup( "bgrap", null, 0, WeaponBucket.Equipment, 0, ClassName = "grapple", Mount = "opfor", SelectionBucket = 0, Weight = 21 )]
 public sealed class BarnacleGrapple : StudioWeapon
 {
 	private const float HoldTimeout = 0.25f;

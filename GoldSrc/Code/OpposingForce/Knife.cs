@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Combat Knife" ), Category( "Opposing Force" )]
-[WeaponPickup( "knife", null, 0, Mount = "opfor", Bucket = 0, Weight = 0 )]
+[WeaponPickup( "knife", null, 0, WeaponBucket.Melee, 2, Mount = "opfor", SelectionBucket = 0, Weight = 0 )]
 public sealed class Knife : OpposingForceMelee
 {
 	private int _swing, _hit;

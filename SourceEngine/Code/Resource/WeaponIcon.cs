@@ -12,7 +12,7 @@ internal sealed class SourceWeaponIconLoader( SourceHudTexture icon, string font
 		var (rgba, width, height) = icon.File is null
 			? SourceHudGlyph.Render( SourceHudGlyph.FontBytes( Host.GetFileBytes( fontFile ) ), icon.Character[0], GlyphHeight )
 			: Region();
-		return Texture.Create( width, height ).WithData( rgba ).WithMips().Finish();
+		return Texture.Create( width, height ).WithName( Path ).WithData( rgba ).WithMips().Finish();
 	}
 
 	private (byte[] Rgba, int Width, int Height) Region()

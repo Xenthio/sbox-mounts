@@ -14,6 +14,55 @@ public sealed class WeaponViewModel : ViewModel
 		return (activity == primary || activity.StartsWith( primary + "_" ) ? "ACT_VM_SHOOT" + activity[primary.Length..] : activity) + "_LAYER";
 	}
 
+	string _extend, _hold, _retract;
+	BaseInventoryItem _pickup;
+	TimeSince _lookingAtPickup;
+	float _extendDuration;
+
+	protected override IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences )
+	{
+		_extend = sequences.FindActivity( "ACT_VM_ITEMPICKUP_EXTEND" + ActivitySuffix );
+		_hold = sequences.FindActivity( "ACT_VM_ITEMPICKUP_LOOP" + ActivitySuffix );
+		_retract = sequences.FindActivity( "ACT_VM_ITEMPICKUP_RETRACT" + ActivitySuffix );
+		if ( _extend is null || _hold is null || _retract is null )
+		{
+			_extend = null;
+			yield break;
+		}
+		_extendDuration = WeaponClips.Duration( Renderer.Model, _extend );
+		yield return (_extend, false);
+		yield return (_hold, true);
+		yield return (_retract, false);
+	}
+
+	protected override string IdleInteraction( string current, bool idle, float elapsed )
+	{
+		if ( _extend is null ) return null;
+		var reaching = current == _extend || current == _hold;
+		var target = idle || reaching ? LookedAtPickup() : null;
+		if ( target != _pickup )
+		{
+			_pickup = target;
+			_lookingAtPickup = 0;
+		}
+		if ( reaching )
+			return !target.IsValid() ? _retract : current == _extend && elapsed >= _extendDuration ? _hold : current;
+		return idle && target.IsValid() && _lookingAtPickup >= 1.4f ? _extend : null;
+	}
+
+	BaseInventoryItem LookedAtPickup()
+	{
+		if ( GetComponentInParent<PlayerController>() is not { } player ) return null;
+		if ( player.Hovered is BaseInventoryItem hovered ) return hovered;
+		// Touch pickups have no Use prompt, but the survivor still reaches for them.
+		if ( player.GetComponent<BaseInventoryComponent>() is not { PickupMode: BaseInventoryComponent.PickupBehaviour.Touch } inventory ) return null;
+		var ray = player.EyeTransform.ForwardRay;
+		var hit = Scene.Trace.Ray( ray.Position, ray.Project( player.ReachLength ) )
+			.IgnoreGameObjectHierarchy( player.GameObject ).HitTriggers().Run();
+		var item = hit.GameObject?.GetComponentInParent<BaseInventoryItem>( true );
+		return item.IsValid() && !item.Inventory.IsValid() && item.CanPickup( inventory ) ? item : null;
+	}
+
 	readonly JiggleBones _jiggle = new();
 	float _stride;
 	float _pitch;
@@ -28,6 +77,7 @@ public sealed class WeaponViewModel : ViewModel
 
 	protected override void OnDisabled()
 	{
+		_pickup = null;
 		_jiggle.Clear();
 		base.OnDisabled();
 	}

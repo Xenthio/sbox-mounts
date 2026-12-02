@@ -6,13 +6,13 @@ public static class Weapons
 	[Entities.Definitions]
 	public static IEnumerable<EntityDefinition> All() =>
 	[
-		.. Gun<Pistol>( "pistol", "Pistol", "pistol", "pistol_1911", "pistol" ),
-		.. Gun<DualPistols>( "pistol_dual", "Dual Pistols", WeaponHolds.DualPistols, "dual_pistol_1911", "dualpistols" ),
-		.. Gun<Firearm>( "smg", "Submachine Gun", "smg", "smg_uzi", "smg", automatic: true ),
-		.. Gun<Firearm>( "rifle", "Assault Rifle", "rifle", "rifle_m16a2", "rifle", automatic: true ),
-		.. Gun<HuntingRifle>( "hunting_rifle", "Hunting Rifle", "rifle", "sniper_mini14", "huntingrifle" ),
-		.. Gun<Firearm>( "pumpshotgun", "Pump Shotgun", "shotgun", "shotgun", "pumpshotgun" ),
-		.. Gun<AutoShotgun>( "autoshotgun", "Auto Shotgun", "shotgun", "autoshot_m4super", "autoshotgun", automatic: true ),
+		.. Gun<Pistol>( WeaponBucket.Sidearm, "pistol", "Pistol", "pistol", "pistol_1911", "pistol" ),
+		.. Gun<DualPistols>( WeaponBucket.Sidearm, "pistol_dual", "Dual Pistols", WeaponHolds.DualPistols, "dual_pistol_1911", "dualpistols" ),
+		.. Gun<Firearm>( WeaponBucket.Primary, "smg", "Submachine Gun", "smg", "smg_uzi", "smg", automatic: true ),
+		.. Gun<Firearm>( WeaponBucket.Primary, "rifle", "Assault Rifle", "rifle", "rifle_m16a2", "rifle", automatic: true ),
+		.. Gun<HuntingRifle>( WeaponBucket.ShotgunOrPrecision, "hunting_rifle", "Hunting Rifle", "rifle", "sniper_mini14", "huntingrifle" ),
+		.. Gun<Firearm>( WeaponBucket.ShotgunOrPrecision, "pumpshotgun", "Pump Shotgun", "shotgun", "shotgun", "pumpshotgun" ),
+		.. Gun<AutoShotgun>( WeaponBucket.ShotgunOrPrecision, "autoshotgun", "Auto Shotgun", "shotgun", "autoshot_m4super", "autoshotgun", automatic: true ),
 		.. Grenade<PipeBomb>( "pipe_bomb", "Pipe Bomb", "pipebomb", Projectile.Kinds.L4dPipeBomb ),
 		.. Grenade<Molotov>( "molotov", "Molotov", "molotov", Projectile.Kinds.L4dMolotov ),
 		.. Container( "gascan", "Gas Can", "models/props_junk/gascan001a.mdl" ),
@@ -27,7 +27,7 @@ public static class Weapons
 	];
 
 	static IEnumerable<EntityDefinition> Container( string name, string title, string model ) =>
-		EntityPrefab.WeaponSet<CarriedProp>( "l4d", name, title, model, model, w =>
+		EntityPrefab.WeaponSet<CarriedProp>( "l4d", WeaponBucket.Equipment, name, title, model, model, w =>
 		{
 			SurvivorShove.Configure( w );
 			w.DisplayName = title;
@@ -41,7 +41,7 @@ public static class Weapons
 		} );
 
 	static IEnumerable<EntityDefinition> Grenade<T>( string name, string title, string model, Projectile.Kinds kind ) where T : SurvivorGrenade, new() =>
-		EntityPrefab.WeaponSet<T>( "l4d", name, title, $"models/w_models/weapons/w_eq_{model}.mdl", $"models/v_models/v_{model}.mdl", w =>
+		EntityPrefab.WeaponSet<T>( "l4d", WeaponBucket.Explosive, name, title, $"models/w_models/weapons/w_eq_{model}.mdl", $"models/v_models/v_{model}.mdl", w =>
 		{
 			SurvivorShove.Configure( w );
 			w.DisplayName = title;
@@ -57,7 +57,7 @@ public static class Weapons
 		} );
 
 	static IEnumerable<EntityDefinition> Supply<T>( string name, string title, string world, string view, string suffix, string use = null ) where T : Weapon, new() =>
-		EntityPrefab.WeaponSet<T>( "l4d", name, title, $"models/w_models/weapons/w_eq_{world}.mdl", $"models/v_models/v_{view}.mdl", w =>
+		EntityPrefab.WeaponSet<T>( "l4d", WeaponBucket.Equipment, name, title, $"models/w_models/weapons/w_eq_{world}.mdl", $"models/v_models/v_{view}.mdl", w =>
 		{
 			w.DisplayName = title;
 			w.HoldType = WeaponHolds.Item;
@@ -73,7 +73,7 @@ public static class Weapons
 	static IEnumerable<EntityDefinition> Claws( string infected, string title, string model = null )
 	{
 		var path = $"models/v_models/weapons/v_claw_{model ?? infected}.mdl";
-		return EntityPrefab.WeaponSet<Claw>( "l4d", infected + "_claw", title, path, path, w =>
+		return EntityPrefab.WeaponSet<Claw>( "l4d", WeaponBucket.Melee, infected + "_claw", title, path, path, w =>
 		{
 			w.DisplayName = title;
 			w.HoldType = WeaponHolds.Fists;
@@ -87,8 +87,8 @@ public static class Weapons
 		}, vm => vm.ReplaceHands = false );
 	}
 
-	static IEnumerable<EntityDefinition> Gun<T>( string name, string title, string hold, string world, string view, bool automatic = false ) where T : Firearm, new() =>
-		EntityPrefab.WeaponSet<T>( "l4d", name, title, $"models/w_models/weapons/w_{world}.mdl", $"models/v_models/v_{view}.mdl", w =>
+	static IEnumerable<EntityDefinition> Gun<T>( WeaponBucket bucket, string name, string title, string hold, string world, string view, bool automatic = false ) where T : Firearm, new() =>
+		EntityPrefab.WeaponSet<T>( "l4d", bucket, name, title, $"models/w_models/weapons/w_{world}.mdl", $"models/v_models/v_{view}.mdl", w =>
 		{
 			SurvivorShove.Configure( w );
 			w.DisplayName = title;

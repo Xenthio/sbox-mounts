@@ -4,7 +4,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Pipe Wrench" ), Category( "Opposing Force" )]
-[WeaponPickup( "pipe_wrench", null, 0, ClassName = "pipewrench", Mount = "opfor", Bucket = 0, Weight = 2 )]
+[WeaponPickup( "pipe_wrench", null, 0, WeaponBucket.Melee, 1, ClassName = "pipewrench", Mount = "opfor", SelectionBucket = 0, Weight = 2 )]
 public sealed class PipeWrench : OpposingForceMelee
 {
 	private enum ChargeState { Ready, WindingUp, Releasing }

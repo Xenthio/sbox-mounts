@@ -164,6 +164,7 @@ partial class MapLoader
 			gun.YawRange = new( -yaw, yaw );
 			gun.PitchRange = new( entity.Number( "MinPitch", -30 ), entity.Number( "MaxPitch", 30 ) );
 			gun.StartDisabled = entity.Integer( "StartDisabled" ) != 0;
+			builder.RegisterEntityIO( entity, gun );
 			MakeNetworkRoot( obj );
 			obj.Enabled = true;
 		}

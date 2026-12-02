@@ -132,6 +132,8 @@ public class ViewModel : BaseWeaponModel
 	SourceGameMount _sourceMount;
 
 	protected virtual string ActionLayerActivity( string activity ) => null;
+	protected virtual IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences ) => [];
+	protected virtual string IdleInteraction( string current, bool idle, float elapsed ) => null;
 	protected virtual bool UsesIdleGrid( SourceModelSequenceData idle ) => false;
 
 	void ConfigureSequences()
@@ -181,7 +183,7 @@ public class ViewModel : BaseWeaponModel
 		SelectClips();
 		if ( _pending == Draw ) _pending = DrawClip;
 		IsIncremental = _clips.Incremental;
-		_choices = [.. Choices( _plainClips ), .. _silencedClips is null ? [] : Choices( _silencedClips ),
+		_choices = [.. InteractionClips( lookup ), .. Choices( _plainClips ), .. _silencedClips is null ? [] : Choices( _silencedClips ),
 			.. _deployedClips is null ? [] : Choices( _deployedClips ), (_deployClip, false), (_undeployClip, false), (_deployedFire, false),
 			.. _hitSwings.Concat( _missSwings ).Concat( _primaryAttacks ).Concat( _burstAttacks ).Concat( _silencedAttacks ).Select( s => (s.Name, false) )];
 		if ( AdditionalActivityPrefix is { Length: > 0 } prefix )
@@ -599,6 +601,10 @@ public class ViewModel : BaseWeaponModel
 		// Bugbait redraws at normal speed but schedules idle using its deploy time.
 		else if ( _weapon is ProjectileWeapon { Kind: Projectile.Kinds.Bugbait } bait && Current == _clips.Draw && _animation.Elapsed >= bait.DeployTime )
 			Play( IdleClip );
+		else if ( !_reloading && IdleInteraction( Current, IsIdle( Current ), _animation.Elapsed ) is { } interaction )
+		{
+			if ( Current != interaction ) Play( interaction );
+		}
 		// The empty draw holds its last frame until the original sequence duration elapses.
 		else if ( !_reloading && _animation.Finished && (Current != _clips.EmptyDraw || _animation.Elapsed >= _animation.Duration)
 			&& !IsIdle( Current ) && Current != _sprintClip && Current != _clips.LoweredIdle && Current != _clips.ThrowWindup && Current != _clips.LowWindup )

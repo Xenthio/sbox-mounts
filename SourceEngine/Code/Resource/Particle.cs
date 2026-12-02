@@ -828,7 +828,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			if ( op.Boolean( "brush only" ) || op.Text( "collision group" ).Equals( "DEBRIS", StringComparison.OrdinalIgnoreCase ) )
 			{
 				effect.CollisionIgnore = new TagSet();
-				foreach ( var tag in new[] { "trigger", "player", "playercontroller", "npc", "debris", "ragdoll" } ) effect.CollisionIgnore.Add( tag );
+				foreach ( var tag in new[] { "trigger", "player", "playercontroller", "npc", "debris", "ragdoll", "weapon" } ) effect.CollisionIgnore.Add( tag );
 			}
 		}
 

@@ -3,7 +3,7 @@ using GoldSrc.HalfLife;
 namespace GoldSrc.OpposingForce;
 
 [Title( "Spore Launcher" ), Category( "Opposing Force" )]
-[WeaponPickup( "spore_launcher", SporeLauncher.AmmoPool, 20, ClassName = "sporelauncher", Mount = "opfor", Bucket = 6, Weight = 20 )]
+[WeaponPickup( "spore_launcher", SporeLauncher.AmmoPool, 20, WeaponBucket.Explosive, 6, ClassName = "sporelauncher", Mount = "opfor", SelectionBucket = 6, Weight = 20 )]
 public sealed class SporeLauncher : ProjectileWeapon
 {
 	internal const string AmmoPool = "spores";
