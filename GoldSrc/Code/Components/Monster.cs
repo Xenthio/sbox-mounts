@@ -30,6 +30,15 @@ public sealed class Monster : MapEntity
 	[Property] public string IdleSequence { get; set; }
 
 	[Property] public string DamageTarget { get; set; }
+	[Property] public string DeathTarget { get; set; }
+
+	internal void FireDeathTarget()
+	{
+		if ( string.IsNullOrEmpty( DeathTarget ) ) return;
+		var target = DeathTarget;
+		DeathTarget = null;
+		FireAnimationTarget( target );
+	}
 
 	internal void FireDamageTarget()
 	{

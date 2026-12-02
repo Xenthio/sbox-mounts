@@ -102,7 +102,9 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 
 	void Component.IDamageable.IEvents.OnDied( Component.IDamageable.DeathEvent death )
 	{
-		if ( Networking.IsHost && death.Victim.GetComponent<PlayerController>( true ) is { IsProxy: false } ) LoadCheckpoint();
+		if ( !Networking.IsHost ) return;
+		if ( death.Victim.GetComponent<Monster>( true ) is { } actor && actor.Map == this ) actor.FireDeathTarget();
+		if ( death.Victim.GetComponent<PlayerController>( true ) is { IsProxy: false } ) LoadCheckpoint();
 	}
 
 	internal string CaptureCheckpoint()

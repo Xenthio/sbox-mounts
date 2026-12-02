@@ -132,6 +132,7 @@ partial class MapBuilder
 		monster.Npc = npc;
 		monster.TargetName = entity.TargetName;
 		if ( entity.GetInt( "TriggerCondition" ) == 2 ) monster.DamageTarget = entity.GetString( "TriggerTarget" );
+		if ( entity.GetInt( "TriggerCondition" ) == 4 ) monster.DeathTarget = entity.GetString( "TriggerTarget" );
 		monster.Renderer = renderer;
 		if ( npc is null ) monster.IdleSequence = MonsterIdle( entity );
 
