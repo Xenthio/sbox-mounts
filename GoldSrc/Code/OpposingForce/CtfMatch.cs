@@ -4,7 +4,7 @@ using GoldSrc.Maps;
 namespace GoldSrc.OpposingForce;
 
 [Hide]
-public sealed class CtfMatch : MapEntity
+public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
 {
 	[Property] public float FlagReturnTime { get; set; } = 30;
 	[Property] public float PowerupRespawnTime { get; set; } = 30;
@@ -74,6 +74,21 @@ public sealed class CtfMatch : MapEntity
 			if ( flag.IsValid() ) flag.Tick( this, players );
 		foreach ( var pickup in Map.Entities.OfType<CtfPowerup>() )
 			if ( pickup.IsValid() ) pickup.Tick( this, players );
+	}
+
+	void Component.IDamageable.IEvents.OnDamaging( Component.IDamageable.DamageEvent hit )
+	{
+		if ( !Networking.IsHost || hit.Cancelled || hit.AcceptedDamage <= 0 || !Map.IsValid() ) return;
+		if ( hit.DamageInfo.Tags.Has( "fall" ) ) return;
+		if ( hit.Victim?.GetComponentInParent<CtfPlayer>() is not { IsValid: true, Team: not CtfTeam.Any } ) return;
+		if ( hit.Instigator?.GetComponentInParent<CtfPlayer>() is not { IsValid: true, Team: not CtfTeam.Any } attacker ) return;
+		if ( attacker.Powerup is not { IsValid: true, Kind: CtfPowerupKind.Accelerator } powerup
+			|| powerup.Map != Map || powerup.Carrier != attacker.GameObject ) return;
+		if ( attacker.GetComponent<PlayerController>() is not { IsValid: true } player
+			|| MapState.PlayerVitals( player ) is not { Health: > 0 } ) return;
+
+		hit.AcceptedDamage *= 1.6f;
+		Map.SourceMount?.NpcAudio.Emit( "turret/tu_ping.wav", hit.Victim.WorldPosition );
 	}
 
 	internal Vector3 ChoosePowerupSpawn( CtfPowerup pickup )
