@@ -79,7 +79,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 		foreach ( var sequence in mdlFile.Sequences )
 		{
 			var source = mdlFile.SequenceTransforms[index++];
-			if ( source is null || string.IsNullOrWhiteSpace( sequence.Label ) ) continue;
+			if ( source is null || sequence.Fps == 0 || string.IsNullOrWhiteSpace( sequence.Label ) ) continue;
 			var name = names[index - 1];
 			sequences.Add( CreateSequence( main, name, sequence, source.Transforms, source.PitchFrames ) );
 		}
@@ -347,17 +347,20 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 
 			var transforms = source.Transforms.AsSpan();
 			int boneCount = bones.Count;
-			var frameCount = sequence.NumFrames;
+			var staticPose = sequence.Fps == 0;
+			var frameCount = staticPose ? 1 : sequence.NumFrames;
 			var name = sequenceNames[sequenceIndex - 1];
-			var animation = builder.AddAnimation( name, sequence.Fps ).WithLooping( (sequence.Flags & 1) != 0 );
+			var animation = builder.AddAnimation( name, staticPose ? 1 : sequence.Fps )
+				.WithLooping( !staticPose && (sequence.Flags & 1) != 0 );
 
 			for ( var frameIndex = 0; frameIndex < frameCount; ++frameIndex )
 			{
 				animation.AddFrame( transforms.Slice( frameIndex * boneCount, boneCount ) );
 			}
 
-			sequences.Add( CreateSequence( main, animation.Name, sequence,
-				npcAnimations ? source.Transforms : null, source.PitchFrames ) );
+			if ( !staticPose )
+				sequences.Add( CreateSequence( main, animation.Name, sequence,
+					npcAnimations ? source.Transforms : null, source.PitchFrames ) );
 		}
 
 		if ( npcAnimations && sequences.Count > 0 )

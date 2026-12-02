@@ -543,14 +543,14 @@ class File
 		{
 			var seq = _sequences[sequenceIndex];
 			if ( seq.SeqGroup < 0 || seq.SeqGroup >= readers.Count || readers[seq.SeqGroup] is null ||
-				seq.NumFrames <= 0 || seq.Fps <= 0 || !float.IsFinite( seq.Fps ) )
+				seq.NumFrames <= 0 || seq.Fps < 0 || !float.IsFinite( seq.Fps ) )
 				continue;
 			var br = readers[seq.SeqGroup];
 
 			// Counter-Strike player aim sequences store straight ahead at the center of a 3-by-3 grid.
 			var neutral = includePitchBlends && seq.NumBlends == 9 && seq.BlendType[0] == (int)MotionFlags.XR ? 4 : 0;
 			var frames = new BoneTransforms { Transforms = ReadFrames( br, seq, seq.AnimIndex + neutral * _header.NumBones * 12 ) };
-			if ( includePitchBlends && seq.NumBlends == 2 && seq.BlendType[0] == (int)MotionFlags.XR )
+			if ( seq.Fps > 0 && includePitchBlends && seq.NumBlends == 2 && seq.BlendType[0] == (int)MotionFlags.XR )
 				frames.PitchFrames = ReadFrames( br, seq, seq.AnimIndex + _header.NumBones * 12 );
 			SequenceTransforms[sequenceIndex] = frames;
 		}
@@ -565,7 +565,9 @@ class File
 			anims[i] = new Anim( br );
 		}
 
-		var transforms = new Transform[_header.NumBones * seq.NumFrames];
+		// A zero-rate sequence still supplies the model with its first pose.
+		var frameCount = seq.Fps == 0 ? 1 : seq.NumFrames;
+		var transforms = new Transform[_header.NumBones * frameCount];
 
 		const int animSize = 12;
 
@@ -575,7 +577,7 @@ class File
 			var anim = anims[boneIndex];
 			var animOffset = start + (boneIndex * animSize);
 
-			for ( var frameIndex = 0; frameIndex < seq.NumFrames; ++frameIndex )
+			for ( var frameIndex = 0; frameIndex < frameCount; ++frameIndex )
 			{
 				var position = CalcBonePosition( br, frameIndex, bone, anim, animOffset );
 				var rotation = CalcBoneRotation( br, frameIndex, bone, anim, animOffset );
