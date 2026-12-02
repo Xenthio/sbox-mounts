@@ -1,5 +1,6 @@
 using System;
 using GoldSrc.Bsp;
+using GoldSrc.OpposingForce;
 
 namespace GoldSrc.Maps;
 
@@ -7,11 +8,19 @@ partial class MapBuilder
 {
 	private bool SpawnSpecialTriggerVolume( Entity entity, BspModel model )
 	{
-		if ( entity.ClassName is not ("trigger_teleport" or "trigger_gravity" or "trigger_push" or "trigger_monsterjump") ) return false;
+		var xenReturn = Host is OpposingForceMount && entity.ClassName == "trigger_xen_return";
+		if ( !xenReturn && entity.ClassName is not ("trigger_teleport" or "trigger_gravity" or "trigger_push" or "trigger_monsterjump") ) return false;
 		var center = (model.Mins + model.Maxs) * 0.5f;
 		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = true };
 		go.WorldPosition = entity.Origin + center;
 		AddCollider( go, GetTriggerPhysics( entity.BrushModelIndex, model.Maxs - model.Mins ), true, trigger: true );
+		if ( xenReturn )
+		{
+			var portal = go.AddComponent<XenReturn>();
+			portal.TargetName = entity.TargetName;
+			RegisterTarget( entity, portal, null, null, null, nameof( MapEntity.Kill ) );
+			return true;
+		}
 		if ( entity.ClassName == "trigger_monsterjump" )
 		{
 			var jump = go.AddComponent<MonsterJump>();

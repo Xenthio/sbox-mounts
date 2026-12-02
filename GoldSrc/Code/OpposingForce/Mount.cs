@@ -73,6 +73,16 @@ public partial class OpposingForceMount
 		context.Add( ResourceType.PrefabFile, $"entities/items/ammo_{pool}.prefab", loader );
 	}
 
+	internal override MapEntity CreatePointEntity( Entity entity )
+	{
+		if ( entity.ClassName is not ("info_displacer_xen_target" or "info_displacer_earth_target") )
+			return base.CreatePointEntity( entity );
+		var marker = new GameObject( true, entity.ClassName ) { WorldPosition = entity.Origin, WorldRotation = entity.Rotation };
+		var target = marker.AddComponent<DisplacerTarget>();
+		target.Xen = entity.ClassName == "info_displacer_xen_target";
+		return target;
+	}
+
 	internal override bool SupportsMountedGuns => true;
 
 	internal override string ResolveMountedGunClass( string name ) => name switch
