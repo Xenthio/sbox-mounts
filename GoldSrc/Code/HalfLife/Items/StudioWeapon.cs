@@ -34,8 +34,10 @@ internal sealed class WeaponPickupAttribute( string model, string ammo, int limi
 [Hide]
 public abstract partial class StudioWeapon : BaseCombatWeapon
 {
-	internal GameMount ContentMount => Sandbox.Mounting.Directory.Get( Definition.Mount ) as GameMount;
-	string PickupPath => $"mount://{Definition.Mount}/{Definition.PrefabPath}";
+	[Property] public string AssetMount { get; set; }
+	private string AssetMountIdent => AssetMount ?? Definition.Mount;
+	internal GameMount ContentMount => Sandbox.Mounting.Directory.Get( AssetMountIdent ) as GameMount;
+	string PickupPath => $"mount://{AssetMountIdent}/{Definition.PrefabPath}";
 	WeaponPickupAttribute _definition;
 	internal WeaponPickupAttribute Definition => _definition ??= Game.TypeLibrary.GetType( GetType() ).GetAttribute<WeaponPickupAttribute>();
 	internal virtual string DeploySequence => "draw";
@@ -223,6 +225,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 		if ( Networking.IsHost ) return;
 		// Load mounted resources for the complete replicated inventory, including holstered weapons.
 		await Sandbox.Mounting.Directory.Mount( Definition.Mount );
+		if ( AssetMountIdent != Definition.Mount ) await Sandbox.Mounting.Directory.Mount( AssetMountIdent );
 		if ( !IsValid ) return;
 		BindAmmoTypes();
 		if ( ContentMount?.GetByPath( PickupPath ) is WeaponPickupLoader pickup )
@@ -294,7 +297,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 		var candidates = mount.GameDirs.Select( dir => $"{dir}/{relativePath}" ).Append( mount.FindMountPath( relativePath ) );
 		foreach ( var candidate in candidates.OfType<string>().Distinct( System.StringComparer.OrdinalIgnoreCase ) )
 		{
-			var path = $"mount://{Definition.Mount}/{candidate}.vmdl";
+			var path = $"mount://{mount.Ident}/{candidate}.vmdl";
 			if ( mount.GetByPath( path ) is not ModelLoader loader ) continue;
 			var model = Model.Load( path );
 			if ( !model.IsValid() || model.IsError ) continue;

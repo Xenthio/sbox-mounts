@@ -6,8 +6,11 @@ public abstract partial class GameMount
 {
 	private void MountWeapons( MountContext context, Dictionary<string, string> models, (TypeDescription Type, WeaponPickupAttribute Pickup)[] weapons )
 	{
-		foreach ( var ammo in weapons.Select( weapon => weapon.Pickup ).Where( pickup => pickup.Ammo is not null ).GroupBy( pickup => pickup.Ammo ) )
-			context.Add( ResourceType.GameResource, $"ammo/{ammo.Key}.ammo", new AmmoLoader( ammo.Key, ammo.Max( pickup => pickup.Limit ) ) );
+		if ( Ident == WeaponDefinitionMount )
+		{
+			foreach ( var ammo in weapons.Select( weapon => weapon.Pickup ).Where( pickup => pickup.Ammo is not null ).GroupBy( pickup => pickup.Ammo ) )
+				context.Add( ResourceType.GameResource, $"ammo/{ammo.Key}.ammo", new AmmoLoader( ammo.Key, ammo.Max( pickup => pickup.Limit ) ) );
+		}
 
 		foreach ( var (type, pickup) in weapons )
 		{
@@ -24,7 +27,7 @@ public abstract partial class GameMount
 				preview = upright;
 			}
 			var loader = new WeaponPickupLoader( type, model, preview, icon.Path );
-			loader.Tags.Add( "weapon" );
+			if ( Ident == WeaponDefinitionMount ) loader.Tags.Add( "weapon" );
 			context.Add( ResourceType.PrefabFile, pickup.PrefabPath, loader );
 		}
 	}

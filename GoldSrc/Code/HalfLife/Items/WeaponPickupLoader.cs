@@ -30,6 +30,7 @@ internal sealed class WeaponPickupLoader( TypeDescription type, string modelPath
 			root.Tags.Add( "nocollide_props" );
 			var renderer = root.AddComponent<SkinnedModelRenderer>();
 			var weapon = (StudioWeapon)root.Components.Create( type );
+			if ( Host.Ident != weapon.Definition.Mount ) weapon.AssetMount = Host.Ident;
 			BindPresentation( weapon, renderer );
 			var hull = root.AddComponent<BoxCollider>();
 			hull.Scale = renderer.Model.Bounds.Size;

@@ -8,6 +8,7 @@ namespace GoldSrc;
 /// </summary>
 public abstract partial class GameMount : BaseGameMount
 {
+	internal virtual string WeaponDefinitionMount => Ident;
 	public abstract long AppId { get; }
 
 	public override long? SteamAppId => AppId;
@@ -97,7 +98,7 @@ public abstract partial class GameMount : BaseGameMount
 		if ( !registry.HasEntries ) registry = null;
 		var weapons = Game.TypeLibrary.GetTypes<StudioWeapon>()
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
-			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
+			.Where( entry => entry.Pickup?.Mount == WeaponDefinitionMount ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
 		var gameplayModels = registry is not null || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
@@ -187,11 +188,10 @@ public abstract partial class GameMount : BaseGameMount
 			context.Add( ResourceType.GameResource, Rifle.GrenadeAmmoPath, new AmmoLoader( "AR grenades", 10 ) );
 		if ( weapons.Length > 0 )
 			MountWeapons( context, gameplayModels, weapons );
-		if ( this is HalfLifeMount )
-		{
+		if ( WeaponDefinitionMount == "hl1" )
 			MountHalfLifeAmmoPickups( context, gameplayModels );
+		if ( this is HalfLifeMount )
 			MountHalfLifeSuitItems( context, gameplayModels );
-		}
 
 		IsMounted = true;
 		return Task.CompletedTask;
@@ -215,7 +215,7 @@ public abstract partial class GameMount : BaseGameMount
 		}
 	}
 
-	private static void MountHalfLifeAmmoPickups( MountContext context, Dictionary<string, string> models )
+	private void MountHalfLifeAmmoPickups( MountContext context, Dictionary<string, string> models )
 	{
 		(string ClassName, string Title, string Model, string Pool, int Amount)[] pickups =
 		[
@@ -233,7 +233,7 @@ public abstract partial class GameMount : BaseGameMount
 		{
 			if ( !models.TryGetValue( $"models/{model}.mdl", out var modelPath ) ) continue;
 			var loader = new AmmoPickupLoader( title, modelPath, pool, amount );
-			loader.Tags.Add( "item" );
+			if ( Ident == WeaponDefinitionMount ) loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{className}.prefab", loader );
 		}
 	}

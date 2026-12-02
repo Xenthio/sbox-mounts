@@ -13,12 +13,13 @@ partial class MapBuilder
 		if ( name == "world_items" && entity.GetInt( "type" ) == 45 ) name = "item_suit";
 		var itemPath = $"mount://{Host.Ident}/entities/items/{name}.prefab";
 		var hasSuitPrefab = Host.GetByPath( itemPath ) is SuitItemLoader;
-		if ( Host is not HalfLifeMount && !hasSuitPrefab ) return false;
+		if ( Host.WeaponDefinitionMount != "hl1" && !hasSuitPrefab ) return false;
 		if ( name == "weaponbox" || hasSuitPrefab )
 		{
 			if ( name == "weaponbox" )
 			{
-				go = SuitItemLoader.Create( EntityName( entity ), name, LoadMountedModel( "models/w_weaponbox.mdl" ) );
+				if ( LoadMountedModel( "models/w_weaponbox.mdl" ) is not { IsError: false } model ) return false;
+				go = SuitItemLoader.Create( EntityName( entity ), name, model );
 				go.WorldTransform = transform;
 			}
 			else
@@ -32,12 +33,13 @@ partial class MapBuilder
 			ApplyPickupSequence( go, entity );
 			if ( name == "weaponbox" )
 			{
+				item.SoundMount = Host.Ident;
 				foreach ( var (key, value) in entity.KeyValues )
 				{
 					if ( !int.TryParse( value, out var count ) || count <= 0 || EntityFields.Contains( key ) ) continue;
-					var pool = key.ToLowerInvariant() switch { "trip mine" => "tripmines", "satchel charge" => "satchels", _ => key.ToLowerInvariant() };
-					var ammoPath = $"mount://{Host.Ident}/ammo/{pool}.ammo";
-					if ( Host.GetByPath( ammoPath ) is not null ) item.Ammo[ammoPath] = count;
+					var pool = key.ToLowerInvariant() switch { "trip mine" => "tripmines", "satchel charge" => "satchels", "hand grenade" => "grenades", _ => key.ToLowerInvariant() };
+					var ammoPath = $"mount://{Host.WeaponDefinitionMount}/ammo/{pool}.ammo";
+					if ( GameResource.Load<BaseAmmoResource>( ammoPath ) is not null ) item.Ammo[ammoPath] = count;
 				}
 			}
 			item.TargetName = entity.TargetName;
@@ -50,8 +52,8 @@ partial class MapBuilder
 		{
 			var canonical = name switch { "weapon_glock" => "weapon_9mmhandgun", "weapon_mp5" => "weapon_9mmar", "weapon_python" => "weapon_357", _ => name };
 			var path = $"mount://{Host.Ident}/entities/items/{canonical}.prefab";
-			if ( Host.GetByPath( path ) is not WeaponPickupLoader ) return false;
-			go = GameObject.Clone( PrefabFile.Load( path ), transform, startEnabled: false );
+			if ( Host.GetByPath( path ) is not WeaponPickupLoader || PrefabFile.Load( path ) is not { } prefab ) return false;
+			go = GameObject.Clone( prefab, transform, startEnabled: false );
 		}
 		else
 		{
@@ -71,7 +73,7 @@ partial class MapBuilder
 		{
 			var marker = go.AddComponent<Relay>();
 			marker.TargetName = entity.TargetName;
-			RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+			RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ), applyRenderMode: true );
 			WireTrigger( entity, marker );
 		}
 		go.Enabled = true;

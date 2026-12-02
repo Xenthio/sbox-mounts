@@ -4,6 +4,8 @@ namespace GoldSrc;
 
 public partial class BlueShiftMount
 {
+	internal override string WeaponDefinitionMount => "hl1";
+
 	private static readonly (string Name, string Title, string Model, string Grant, int? Armour)[] CampaignPickups =
 	[
 		("item_armorvest", "Armor Vest", "barney_vest", "item_battery", 60),
@@ -14,7 +16,7 @@ public partial class BlueShiftMount
 
 	protected override Task Mount( MountContext context )
 	{
-		var mount = base.Mount( context );
+		base.Mount( context );
 		foreach ( var (name, title, model, grant, armour) in CampaignPickups )
 		{
 			if ( FindMountPath( $"models/{model}.mdl" ) is not { } modelPath ) continue;
@@ -22,6 +24,6 @@ public partial class BlueShiftMount
 			loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{name}.prefab", loader );
 		}
-		return mount;
+		return IsMounted ? Sandbox.Mounting.Directory.Mount( WeaponDefinitionMount ) : Task.CompletedTask;
 	}
 }

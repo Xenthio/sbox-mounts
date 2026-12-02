@@ -34,7 +34,7 @@ partial class MapBuilder
 	/// <summary>
 	/// Make an entity firable under its "targetname".
 	/// </summary>
-	private void RegisterTarget( Entity entity, MapEntity component, string toggle, string on, string off, string kill = null )
+	private void RegisterTarget( Entity entity, MapEntity component, string toggle, string on, string off, string kill = null, bool applyRenderMode = false )
 	{
 		if ( !_entities.TryAdd( entity, component ) ) return;
 		component.Map = _mapState;
@@ -43,7 +43,7 @@ partial class MapBuilder
 		component.UseMethods = [off, on, toggle is null ? null : nameof( MapEntity.SetValue ), toggle];
 		component.KillInput = kill;
 		_mapState.Entities.Add( component );
-		var studioRenderMode = component is Monster or SuitItem && entity.RenderMode != 0;
+		var studioRenderMode = (applyRenderMode || component is Monster or SuitItem) && entity.RenderMode != 0;
 		if ( studioRenderMode || !string.IsNullOrEmpty( entity.TargetName ) )
 			_wiring.Add( () => AddRenderAppearance( entity, component, initialMode: studioRenderMode ? 0 : null ) );
 	}
