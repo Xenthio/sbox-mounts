@@ -24,6 +24,7 @@ public sealed class DeadScientist : PosedCorpse
 
 	internal override void ApplyMapProperties( Entity entity )
 	{
+		base.ApplyMapProperties( entity );
 		Pose = (Position)entity.GetInt( "pose" );
 		Head = entity.GetInt( "body" );
 	}

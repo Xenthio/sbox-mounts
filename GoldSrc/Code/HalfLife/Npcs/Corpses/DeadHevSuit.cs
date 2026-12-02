@@ -16,7 +16,11 @@ public sealed class DeadHevSuit : PosedCorpse
 		_ => "deadback"
 	};
 
-	internal override void ApplyMapProperties( Entity entity ) => Pose = (Position)entity.GetInt( "pose" );
+	internal override void ApplyMapProperties( Entity entity )
+	{
+		base.ApplyMapProperties( entity );
+		Pose = (Position)entity.GetInt( "pose" );
+	}
 
 	internal override void SetBody() => Renderer.SetBodyGroup( "head", 1 );
 }

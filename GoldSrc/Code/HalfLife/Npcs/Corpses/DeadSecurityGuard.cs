@@ -21,6 +21,7 @@ public sealed class DeadSecurityGuard : PosedCorpse
 
 	internal override void ApplyMapProperties( Entity entity )
 	{
+		base.ApplyMapProperties( entity );
 		Pose = (Position)entity.GetInt( "pose" );
 		Body = entity.GetInt( "body" );
 		Skin = entity.GetInt( "skin" );

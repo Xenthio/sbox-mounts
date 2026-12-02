@@ -23,6 +23,7 @@ public sealed class DeadHumanGrunt : PosedCorpse
 
 	internal override void ApplyMapProperties( Entity entity )
 	{
+		base.ApplyMapProperties( entity );
 		Pose = (Position)entity.GetInt( "pose" );
 		var body = entity.GetInt( "body" );
 		// The first four values are legacy head and weapon presets.

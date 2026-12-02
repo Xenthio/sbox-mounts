@@ -98,6 +98,7 @@ public class NpcCorpse : Component
 	internal virtual bool WaitForFloor => false;
 	internal virtual float GravityScale => 1;
 	internal virtual void SetBody() { }
+	internal virtual void SetPoseBounds( StudioSequence sequence ) { }
 	internal virtual void HandleEvent( int id ) { }
 
 	protected override void OnStart() => StartPose();
@@ -119,6 +120,7 @@ public class NpcCorpse : Component
 		Renderer.MaterialGroup = MaterialGroup;
 		Renderer.Tint = Tint;
 		SetBody();
+		SetPoseBounds( _sequence );
 
 		_introDuration = _sequence.Duration;
 		if ( LoopSequence is { } loop )
