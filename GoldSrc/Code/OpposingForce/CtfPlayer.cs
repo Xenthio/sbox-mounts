@@ -3,5 +3,11 @@ namespace GoldSrc.OpposingForce;
 [Hide]
 public sealed class CtfPlayer : Component
 {
-	[Property, Sync( SyncFlags.FromHost )] public CtfTeam Team { get; set; }
+	[Sync( SyncFlags.FromHost )] private int TeamNumber { get; set; }
+
+	public CtfTeam Team
+	{
+		get => (CtfTeam)TeamNumber;
+		set => TeamNumber = (int)value;
+	}
 }
