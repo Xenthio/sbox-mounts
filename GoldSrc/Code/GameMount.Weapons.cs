@@ -6,12 +6,22 @@ public abstract partial class GameMount
 {
 	private void MountWeapons( MountContext context, Dictionary<string, string> models, (TypeDescription Type, WeaponPickupAttribute Pickup)[] weapons )
 	{
-		foreach ( var ammo in weapons.Select( weapon => weapon.Pickup ).Where( pickup => pickup.Ammo is not null ).GroupBy( pickup => pickup.Ammo ) )
+		foreach ( var ammo in weapons.Select( weapon => weapon.Pickup ).Where( pickup => pickup.Ammo is not null && pickup.Mount == Ident ).GroupBy( pickup => pickup.Ammo ) )
 			context.Add( ResourceType.GameResource, $"ammo/{ammo.Key}.ammo", new AmmoLoader( ammo.Key, ammo.Max( pickup => pickup.Limit ) ) );
 
 		foreach ( var (type, pickup) in weapons )
 		{
-			var model = models.GetValueOrDefault( pickup.WorldPickupPath ) ?? FindFallbackFile( pickup.WorldPickupPath );
+			if ( pickup.Mount != Ident )
+			{
+				foreach ( var view in pickup.ViewModelPaths )
+					FindGameplayModel( context, models, view, animated: true );
+				FindGameplayModel( context, models, pickup.ModelPath( $"p_{pickup.Model}" ) );
+				if ( pickup.AlternateModel is { } alternate )
+					FindGameplayModel( context, models, pickup.ModelPath( $"p_{alternate}" ) );
+			}
+			var model = pickup.Mount == Ident
+				? models.GetValueOrDefault( pickup.WorldPickupPath ) ?? FindFallbackFile( pickup.WorldPickupPath )
+				: FindGameplayModel( context, models, pickup.WorldPickupPath );
 			if ( model is null ) continue;
 			var className = Path.GetFileNameWithoutExtension( pickup.PrefabPath );
 			var icon = new WeaponIconLoader( className, pickup.HudIcon );
@@ -24,7 +34,7 @@ public abstract partial class GameMount
 				preview = upright;
 			}
 			var loader = new WeaponPickupLoader( type, model, preview, icon.Path );
-			loader.Tags.Add( "weapon" );
+			if ( pickup.Mount == Ident ) loader.Tags.Add( "weapon" );
 			context.Add( ResourceType.PrefabFile, pickup.PrefabPath, loader );
 		}
 	}

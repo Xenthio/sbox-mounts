@@ -15,6 +15,7 @@ public abstract partial class GameMount : BaseGameMount
 	public abstract IReadOnlyList<string> GameDirs { get; }
 	internal virtual bool SupportsMountedGuns => false;
 	internal virtual bool UsesHalfLifeSuitItems => this is HalfLifeMount;
+	internal virtual string WeaponDefinitionMount => Ident;
 	internal virtual string ResolveMountedGunClass( string name ) => name;
 	internal virtual void ConfigureMountedGun( Maps.BrushTurret gun, Bsp.Entity entity ) { }
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
@@ -96,7 +97,7 @@ public abstract partial class GameMount : BaseGameMount
 		var registry = this is HalfLifeMount ? new NpcRegistry() : null;
 		var weapons = Game.TypeLibrary.GetTypes<StudioWeapon>()
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
-			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
+			.Where( entry => entry.Pickup is { } pickup && (pickup.Mount == Ident || pickup.Mount == WeaponDefinitionMount) ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
 		var gameplayModels = registry is not null || weapons.Length > 0 || UsesHalfLifeSuitItems ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
@@ -186,8 +187,11 @@ public abstract partial class GameMount : BaseGameMount
 			context.Add( ResourceType.GameResource, Rifle.GrenadeAmmoPath, new AmmoLoader( "AR grenades", 10 ) );
 		if ( weapons.Length > 0 )
 			MountWeapons( context, gameplayModels, weapons );
-		if ( this is HalfLifeMount )
+		if ( WeaponDefinitionMount == "hl1" )
+		{
 			MountHalfLifeAmmoPickups( context, gameplayModels );
+			FindGameplayModel( context, gameplayModels, "models/w_weaponbox.mdl" );
+		}
 		if ( UsesHalfLifeSuitItems )
 			MountHalfLifeSuitItems( context, gameplayModels );
 
@@ -218,12 +222,12 @@ public abstract partial class GameMount : BaseGameMount
 		{
 			if ( FindGameplayModel( context, models, $"models/{model}.mdl" ) is not { } modelPath ) continue;
 			var loader = new SuitItemLoader( className, title, modelPath );
-			if ( this is HalfLifeMount ) loader.Tags.Add( "item" );
+			if ( Ident == WeaponDefinitionMount ) loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{className}.prefab", loader );
 		}
 	}
 
-	private static void MountHalfLifeAmmoPickups( MountContext context, Dictionary<string, string> models )
+	private void MountHalfLifeAmmoPickups( MountContext context, Dictionary<string, string> models )
 	{
 		(string ClassName, string Title, string Model, string Pool, int Amount)[] pickups =
 		[
@@ -239,9 +243,9 @@ public abstract partial class GameMount : BaseGameMount
 		];
 		foreach ( var (className, title, model, pool, amount) in pickups )
 		{
-			if ( !models.TryGetValue( $"models/{model}.mdl", out var modelPath ) ) continue;
-			var loader = new AmmoPickupLoader( title, modelPath, pool, amount );
-			loader.Tags.Add( "item" );
+			if ( FindGameplayModel( context, models, $"models/{model}.mdl" ) is not { } modelPath ) continue;
+			var loader = new AmmoPickupLoader( title, modelPath, pool, amount, ammoMount: WeaponDefinitionMount );
+			if ( Ident == WeaponDefinitionMount ) loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{className}.prefab", loader );
 		}
 	}

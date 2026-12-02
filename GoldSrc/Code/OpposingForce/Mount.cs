@@ -8,11 +8,7 @@ namespace GoldSrc;
 public partial class OpposingForceMount
 {
 	internal override bool UsesHalfLifeSuitItems => true;
-
-	private static readonly string[] SuitPickupModels =
-	[
-		"models/w_medkit.mdl", "models/w_battery.mdl", "models/w_longjump.mdl", "models/w_suit.mdl"
-	];
+	internal override string WeaponDefinitionMount => "hl1";
 
 	private const string CrateGibModel = "models/med_crategibs.mdl";
 
@@ -31,8 +27,7 @@ public partial class OpposingForceMount
 	{
 		if ( !TurretSprites.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
 			!MortarSounds.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
-			!SuitPickupModels.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
-			!relativePath.Equals( CrateGibModel, StringComparison.OrdinalIgnoreCase ) ) return null;
+			!relativePath.StartsWith( "models/", StringComparison.OrdinalIgnoreCase ) ) return null;
 
 		var path = $"valve/{relativePath}";
 		return HasContent( path ) ? path : null;
@@ -51,9 +46,12 @@ public partial class OpposingForceMount
 			if ( FindFile( sample ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
 				context.Add( ResourceType.Sound, path, new WavSoundLoader( path ) );
 		}
-		if ( FindFile( CrateGibModel ) is { } model && model.StartsWith( "valve/", StringComparison.Ordinal ) )
-			context.Add( ResourceType.Model, model, new ModelLoader( model ) );
-		return IsMounted ? Sandbox.Mounting.Directory.Mount( "hl1" ) : Task.CompletedTask;
+		foreach ( var relative in new[] { CrateGibModel, "models/shotgunshell.mdl" } )
+		{
+			if ( FindFile( relative ) is { } model && model.StartsWith( "valve/", StringComparison.Ordinal ) )
+				context.Add( ResourceType.Model, model, new ModelLoader( model ) );
+		}
+		return IsMounted ? Sandbox.Mounting.Directory.Mount( WeaponDefinitionMount ) : Task.CompletedTask;
 	}
 
 	internal override bool SupportsMountedGuns => true;

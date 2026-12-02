@@ -8,6 +8,7 @@ internal sealed partial class NpcAudio
 	internal static NpcAudio Empty { get; } = new();
 
 	readonly string _mountIdent;
+	readonly string _fallbackMount;
 	readonly Dictionary<string, string> _files = new( StringComparer.OrdinalIgnoreCase );
 	readonly Dictionary<string, List<string>> _variants = new( StringComparer.OrdinalIgnoreCase );
 
@@ -16,6 +17,7 @@ internal sealed partial class NpcAudio
 	internal NpcAudio( GameMount mount )
 	{
 		_mountIdent = mount.Ident;
+		if ( mount.WeaponDefinitionMount != mount.Ident ) _fallbackMount = mount.WeaponDefinitionMount;
 		var sounds = mount.GetAll( ResourceType.Sound ).OfType<WavSoundLoader>().ToArray();
 		foreach ( var dir in mount.GameDirs )
 		{
@@ -42,7 +44,10 @@ internal sealed partial class NpcAudio
 			IndexSpeechGroups( mount.ReadText( sentences ) );
 	}
 
-	internal string Find( string sample )
+		internal string Find( string sample )
+		=> FindLocal( sample ) ?? (_fallbackMount is { } ident ? (Sandbox.Mounting.Directory.Get( ident ) as GameMount)?.NpcAudio.Find( sample ) : null);
+
+	private string FindLocal( string sample )
 	{
 		if ( string.IsNullOrWhiteSpace( sample ) )
 			return null;

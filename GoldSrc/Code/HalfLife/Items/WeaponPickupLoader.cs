@@ -3,12 +3,25 @@ namespace GoldSrc.HalfLife;
 internal sealed class WeaponPickupLoader( TypeDescription type, string modelPath, string previewPath, string iconPath ) : ResourceLoader<GameMount>
 {
 	PrefabFile _prefab;
-	internal WeaponCrosshairs Crosshairs => field ??= new( Host, System.IO.Path.GetFileNameWithoutExtension( Path ) );
+	internal WeaponCrosshairs Crosshairs => field ??= LoadCrosshairs();
+	WeaponPickupLoader InheritedPickup => type.GetAttribute<WeaponPickupAttribute>() is { } pickup && pickup.Mount != Host.Ident
+		? (Sandbox.Mounting.Directory.Get( pickup.Mount ) as GameMount)?.GetByPath( $"mount://{pickup.Mount}/{pickup.PrefabPath}" ) as WeaponPickupLoader
+		: null;
+
+	private WeaponCrosshairs LoadCrosshairs()
+	{
+		var className = System.IO.Path.GetFileNameWithoutExtension( Path );
+		if ( Host.FindFile( $"sprites/{className}.txt" ) is null && InheritedPickup is { } inherited )
+			return inherited.Crosshairs;
+		return new( Host, className );
+	}
+
+	private Texture LoadIcon() => Texture.Load( iconPath ) is { IsError: false } icon ? icon : InheritedPickup?.LoadIcon();
 	string ModelPath => $"mount://{Host.Ident}/{modelPath}.vmdl";
 
 	internal void BindPresentation( StudioWeapon weapon, SkinnedModelRenderer renderer )
 	{
-		if ( weapon.DisplayIcon is not { IsError: false } && Texture.Load( iconPath ) is { IsError: false } icon )
+		if ( weapon.DisplayIcon is not { IsError: false } && LoadIcon() is { IsError: false } icon )
 			weapon.DisplayIcon = icon;
 
 		if ( renderer.IsValid() && renderer.Model is not { IsError: false } )
@@ -30,6 +43,7 @@ internal sealed class WeaponPickupLoader( TypeDescription type, string modelPath
 			root.Tags.Add( "nocollide_props" );
 			var renderer = root.AddComponent<SkinnedModelRenderer>();
 			var weapon = (StudioWeapon)root.Components.Create( type );
+			if ( Host.Ident != weapon.Definition.Mount ) weapon.AssetMount = Host.Ident;
 			BindPresentation( weapon, renderer );
 			var hull = root.AddComponent<BoxCollider>();
 			hull.Scale = renderer.Model.Bounds.Size;
