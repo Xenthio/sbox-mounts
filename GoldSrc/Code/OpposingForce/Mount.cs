@@ -12,6 +12,11 @@ public partial class OpposingForceMount
 	internal override string WeaponDefinitionMount => "hl1";
 	internal override bool IsAnimatedGameplayModel( string relativePath ) => relativePath.Equals( SporePlant.ModelFile, StringComparison.OrdinalIgnoreCase );
 
+	internal override GibPresentation? GetGibPresentation( string modelPath ) =>
+		modelPath.EndsWith( "/models/strooper.mdl.vmdl", StringComparison.OrdinalIgnoreCase )
+			? new( "mount://opfor/gearbox/models/strooper_gibs.mdl.vmdl", Head: -1, PieceCount: 6 )
+			: base.GetGibPresentation( modelPath );
+
 	internal const string GrappleSurfaceRoot = "mount://opfor/surfaces/grapple/";
 
 	internal override string MapCollisionSurfacePath( char type, string textureName ) =>

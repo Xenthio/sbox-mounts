@@ -13,7 +13,16 @@ public sealed class SporeProjectile : NpcProjectile
 	[Property] public bool Lobbed { get; set; }
 	[Property] public bool FromPlant { get; set; }
 
+	[Property] public bool FromNpc { get; set; }
+
 	internal int Bounces { get; private set; }
+
+	internal static void ThrowFromNpc( GameObject shooter, Vector3 origin, Vector3 velocity ) =>
+		Fire<SporeProjectile>( shooter, SporeModel, SporeDamage, null, origin, velocity.Normal, velocity.Length, spore =>
+		{
+			spore.Lobbed = true;
+			spore.FromNpc = true;
+		} );
 
 	internal static SporeProjectile Launch( GameObject shooter, Vector3 origin, Vector3 direction, bool lob, bool fromPlant = false )
 		=> Fire<SporeProjectile>( shooter, SporeModel, SporeDamage, null, origin, direction, lob ? 800 : 1200, spore =>
@@ -27,12 +36,12 @@ public sealed class SporeProjectile : NpcProjectile
 
 	internal override void Guide()
 	{
-		if ( Lobbed && Age >= (FromPlant ? 4 : 2) )
+		if ( Lobbed && Age >= (FromPlant || FromNpc ? 4 : 2) )
 		{
 			Explode( WorldPosition, Vector3.Zero );
 			return;
 		}
-		if ( Lobbed && !_settled ) Velocity += Scene.PhysicsWorld.Gravity * (FromPlant ? 0.5f : 1) * Time.Delta;
+		if ( Lobbed && !_settled ) Velocity += Scene.PhysicsWorld.Gravity * (FromPlant || FromNpc ? 0.5f : 1) * Time.Delta;
 		if ( !Velocity.IsNearlyZero() ) WorldRotation = Rotation.LookAt( Velocity );
 	}
 
