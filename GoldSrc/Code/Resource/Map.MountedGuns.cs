@@ -30,6 +30,8 @@ partial class MapBuilder
 			collider.Scale = bounds.Size;
 		}
 		AddMountedGun( go, entity );
+		if ( entity.RenderMode != 0 )
+			_wiring.Add( () => go.GetComponent<RenderAppearance>()?.UpdateRenderer() );
 		return true;
 	}
 
