@@ -32,6 +32,9 @@ public sealed class BarnacleGrapple : StudioWeapon
 		UsesClips = false;
 	}
 
+	public override Ray AimRay => Owner.IsValid() ? Owner.EyeTransform.ForwardRay : base.AimRay;
+	internal Vector3 AttackDirection => _direction;
+
 	public override void PrimaryAttack() => Hold( AimRay );
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
@@ -41,8 +44,8 @@ public sealed class BarnacleGrapple : StudioWeapon
 			ray.Position.Distance( Owner.EyePosition ) > 96 || ray.Forward.IsNearlyZero() ) return;
 
 		_held = HoldTimeout;
-		if ( _starting || _tongue.IsValid() || _ready > 0 ) return;
 		_direction = ray.Forward.Normal;
+		if ( _starting || _tongue.IsValid() || _ready > 0 ) return;
 		_starting = true;
 		_windup = WeaponDamage.Deathmatch ? 0 : 0.35f;
 		ShowSequence( "fire", "weapons/bgrapple_fire.wav" );

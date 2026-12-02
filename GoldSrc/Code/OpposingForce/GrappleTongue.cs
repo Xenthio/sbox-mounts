@@ -137,7 +137,7 @@ public sealed class GrappleTongue : NpcProjectile
 			var body = npc.GetComponent<Rigidbody>();
 			if ( body.IsValid() ) npc.Launch( PullVelocity( body.Velocity, owner.WorldPosition - endpoint ) );
 		}
-		Bite( owner, endpoint );
+		Bite( owner );
 
 		if ( PullsPlayer ) Pull( owner, endpoint );
 	}
@@ -163,22 +163,24 @@ public sealed class GrappleTongue : NpcProjectile
 		body.Velocity = PullVelocity( body.Velocity, displacement );
 	}
 
-	private void Bite( PlayerController owner, Vector3 point )
+	private void Bite( PlayerController owner )
 	{
-		if ( Size == TargetSize.Fixed || _nextBite > 0 || owner.EyePosition.DistanceSquared( point ) > 32 * 32 ||
-			Anchor.GetComponentInParent<IDamageable>() is not Component target ) return;
-		var eye = owner.EyePosition;
-		var bite = Scene.Trace.Ray( eye, point + (point - eye).Normal * 2 )
-			.IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( owner.GameObject ).WithoutTags( "trigger" ).Run();
-		if ( bite.Hit && bite.GameObject?.GetComponentInParent<IDamageable>() != target ) return;
+		if ( Size == TargetSize.Fixed || _nextBite > 0 ) return;
+
+		var aim = new Ray( owner.EyePosition, Weapon.AttackDirection );
+		var trace = Scene.Trace.Ray( aim.Position, aim.Position + aim.Forward * 16 ).UseHitboxes()
+			.IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( owner.GameObject ).WithoutTags( "trigger" );
+		var bite = CrowbarWeapon.TraceMelee( aim, trace, out _ );
+		if ( !bite.Hit || bite.GameObject?.GetComponentInParent<IDamageable>() is not Component target ||
+			target.GameObject != Anchor ) return;
 
 		_nextBite = 0.5f;
 		var amount = WeaponDamage.ForTarget( owner.GameObject, target.GameObject, Damage, 50 );
-		var damage = new DamageInfo { Attacker = owner.GameObject, Weapon = Weapon.GameObject, Damage = amount, Origin = owner.EyePosition, Position = point };
+		var damage = new DamageInfo { Attacker = owner.GameObject, Weapon = Weapon.GameObject, Damage = amount, Origin = aim.Position, Position = bite.EndPosition };
 		damage.Tags.Add( "club" );
 		damage.Tags.Add( "alwaysgib" );
 		((IDamageable)target).OnDamage( damage );
-		ModelMount?.NpcAudio.Emit( $"barnacle/bcl_chew{Game.Random.Int( 1, 3 )}.wav", point );
+		ModelMount?.NpcAudio.Emit( $"barnacle/bcl_chew{Game.Random.Int( 1, 3 )}.wav", bite.EndPosition );
 	}
 
 	protected override void OnUpdate()
