@@ -7,6 +7,8 @@ namespace GoldSrc;
 
 public partial class OpposingForceMount
 {
+	private const string CrateGibModel = "models/med_crategibs.mdl";
+
 	private static readonly string[] TurretSprites =
 	[
 		"sprites/laserbeam.spr", "sprites/muzzleflash.spr", "sprites/muzzleflash2.spr",
@@ -21,7 +23,8 @@ public partial class OpposingForceMount
 	protected override string FindFallbackFile( string relativePath )
 	{
 		if ( !TurretSprites.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
-			!MortarSounds.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) ) return null;
+			!MortarSounds.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
+			!relativePath.Equals( CrateGibModel, StringComparison.OrdinalIgnoreCase ) ) return null;
 
 		var path = $"valve/{relativePath}";
 		return HasContent( path ) ? path : null;
@@ -40,6 +43,8 @@ public partial class OpposingForceMount
 			if ( FindFile( sample ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
 				context.Add( ResourceType.Sound, path, new WavSoundLoader( path ) );
 		}
+		if ( FindFile( CrateGibModel ) is { } model && model.StartsWith( "valve/", StringComparison.Ordinal ) )
+			context.Add( ResourceType.Model, model, new ModelLoader( model ) );
 		return mount;
 	}
 

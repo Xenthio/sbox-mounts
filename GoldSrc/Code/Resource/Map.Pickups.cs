@@ -7,6 +7,7 @@ partial class MapBuilder
 {
 	private bool TrySpawnPickup( Entity entity )
 	{
+		if ( Host is OpposingForceMount && entity.ClassName == "item_generic" ) return TrySpawnGenericItem( entity );
 		if ( Host is not HalfLifeMount ) return false;
 		var name = entity.ClassName.ToLowerInvariant();
 		GameObject go;
