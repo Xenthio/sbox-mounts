@@ -16,7 +16,7 @@ public sealed class CtfFlag : MapEntity
 	[Property] public CtfTeam Team { get; set; }
 	[Property] public BBox GoalBounds { get; set; }
 	[Property] public Vector3 Home { get; set; }
-	[Property] public ModelRenderer Renderer { get; set; }
+	[Property] public SkinnedModelRenderer Renderer { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public GameObject Carrier { get; private set; }
 	[Sync( SyncFlags.FromHost )] public bool IsDropped { get; private set; }
@@ -30,7 +30,24 @@ public sealed class CtfFlag : MapEntity
 
 	protected override void OnUpdate()
 	{
-		if ( Renderer.IsValid() && Renderer.Enabled == Carrier.IsValid() ) Renderer.Enabled = !Carrier.IsValid();
+		if ( !Renderer.IsValid() ) return;
+
+		var holder = Carrier?.GetComponent<PlayerController>();
+		if ( holder.IsValid() )
+		{
+			// GoldSrc follows the carrier at their hull origin. Sandbox pawns are rooted at their feet.
+			var center = holder.BodyBox( MathF.Abs( holder.WorldTransform.UniformScale ) ).Center;
+			Renderer.WorldPosition = holder.WorldPosition + center;
+			Renderer.WorldRotation = Rotation.FromYaw( holder.EyeAngles.yaw );
+		}
+		else
+		{
+			Renderer.WorldPosition = WorldPosition;
+			Renderer.WorldRotation = IsDropped ? Rotation.Identity : WorldRotation;
+		}
+
+		var sequence = holder.IsValid() ? "carried" : IsDropped ? "not_carried" : "flag_positioned";
+		if ( Renderer.Sequence.Name != sequence ) Renderer.Sequence.Name = sequence;
 	}
 
 	internal void Tick( CtfMatch match, PlayerController[] players )
@@ -75,6 +92,9 @@ public sealed class CtfFlag : MapEntity
 			Carrier = player.GameObject;
 			_wasCarried = true;
 			IsDropped = false;
+			var sample = member.Team == CtfTeam.BlackMesa ? "ctf/bm_flagtaken.wav" : "ctf/soldier_flagtaken.wav";
+			if ( Sandbox.Mounting.Directory.Get( "opfor" ) is GameMount mount )
+				mount.NpcAudio.Emit( sample, player.WorldPosition, attenuation: 0 );
 			return;
 		}
 	}

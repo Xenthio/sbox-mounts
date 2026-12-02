@@ -57,11 +57,15 @@ public partial class OpposingForceMount
 			entity.GetVector3( "goal_max", new Vector3( extent, extent, 72 ) ) );
 		var model = entity.GetString( "model" );
 		go.WorldRotation = entity.Rotation;
-		var renderer = go.AddComponent<ModelRenderer>();
+		var visual = isFlag ? new GameObject( go, true, "Flag model" ) : go;
+		var renderer = visual.AddComponent<SkinnedModelRenderer>();
+		renderer.UseAnimGraph = false;
 		if ( !string.IsNullOrWhiteSpace( model ) && FindMountPath( model ) is { } path )
 		{
 			renderer.Model = Model.Load( $"mount://{Ident}/{path}.vmdl" );
 			renderer.MaterialGroup = $"Skin {entity.GetInt( "skin" )}";
+			renderer.Sequence.Name = isFlag ? "flag_positioned" : "on_ground";
+			renderer.Sequence.Looping = true;
 		}
 		if ( !isFlag )
 		{
