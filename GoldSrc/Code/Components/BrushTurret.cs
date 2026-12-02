@@ -5,7 +5,7 @@ namespace GoldSrc.Maps;
 
 [Title( "GoldSrc Mounted Gun" )]
 [Icon( "track_changes" )]
-public sealed class BrushTurret : MapEntity
+public sealed partial class BrushTurret : MapEntity
 {
 	[Property] public Angles Center { get; set; }
 	[Property] public float YawRange { get; set; }
@@ -50,15 +50,35 @@ public sealed class BrushTurret : MapEntity
 		_lastTarget = Muzzle;
 	}
 
-	protected override void OnDisabled() => StopRotation();
+	protected override void OnDisabled()
+	{
+		if ( Networking.IsHost ) ReleaseController();
+		ReleaseLocalControls();
+		StopRotation();
+	}
 
-	public override void Trigger( GameObject activator = null ) => SetRunning( !_on );
-	public override void TurnOn( GameObject activator = null ) => SetRunning( true );
-	public override void TurnOff( GameObject activator = null ) => SetRunning( false );
+	public override void Trigger( GameObject activator = null ) => UseTurret( activator, UseType.Toggle );
+	public override void TurnOn( GameObject activator = null ) => UseTurret( activator, UseType.On );
+	public override void TurnOff( GameObject activator = null ) => UseTurret( activator, UseType.Off );
+
+	private void UseTurret( GameObject activator, UseType use )
+	{
+		if ( !Networking.IsHost || !CanTrigger ) return;
+		if ( !PlayerControlled )
+		{
+			SetRunning( use == UseType.Toggle ? !_on : use == UseType.On );
+			return;
+		}
+
+		var player = activator?.GetComponentInParent<PlayerController>();
+		if ( !player.IsValid() ) return;
+		if ( Controller == player ) ReleaseController();
+		else if ( use != UseType.Off ) TryTakeControl( player );
+	}
 
 	private void SetRunning( bool active )
 	{
-		if ( !Networking.IsHost || !CanTrigger || PlayerControlled || _on == active ) return;
+		if ( _on == active ) return;
 		_on = active;
 		_lastFire = null;
 		_nextThink = 0.1f;
@@ -71,8 +91,16 @@ public sealed class BrushTurret : MapEntity
 
 	protected override void OnFixedUpdate()
 	{
-		if ( !Networking.IsHost || !_on || PlayerControlled ) return;
-		if ( _nextThink <= 0 ) TrackPlayer();
+		if ( !Networking.IsHost ) return;
+		if ( PlayerControlled )
+		{
+			if ( !UpdateController() ) return;
+		}
+		else
+		{
+			if ( !_on ) return;
+			if ( _nextThink <= 0 ) TrackPlayer();
+		}
 		if ( !CanTrigger ) return;
 		var angles = WorldRotation.Angles();
 		angles.pitch = ClampAngle( angles.pitch + _motion.pitch * Time.Delta, Center.pitch, PitchRange );
@@ -120,13 +148,11 @@ public sealed class BrushTurret : MapEntity
 		}
 
 		var angles = WorldRotation.Angles();
-		var yawError = AngleDistance( ClampAngle( aim.yaw, Center.yaw, YawRange ), angles.yaw );
-		var pitchError = AngleDistance( ClampAngle( aim.pitch, Center.pitch, PitchRange ), angles.pitch );
-		_motion.yaw = Math.Clamp( yawError * 10, -MathF.Abs( YawRate ), MathF.Abs( YawRate ) );
-		_motion.pitch = Math.Clamp( pitchError * 10, -MathF.Abs( PitchRate ), MathF.Abs( PitchRate ) );
+		var error = AimError( aim, angles );
+		UpdateAim( error );
 		var linedUp = RequireBarrelSight
 			? HitPlayer( Trace( muzzle, muzzle + WorldRotation.Forward * delta.Length ), target )
-			: MathF.Abs( yawError ) < YawTolerance && MathF.Abs( pitchError ) < PitchTolerance;
+			: MathF.Abs( error.yaw ) < YawTolerance && MathF.Abs( error.pitch ) < PitchTolerance;
 		if ( Time.Now - _lastSight < Persistence && linedUp ) FireWhenReady();
 		else _lastFire = null;
 	}
@@ -142,15 +168,30 @@ public sealed class BrushTurret : MapEntity
 		var count = (int)((now - last) * FireRate);
 		if ( count <= 0 ) return;
 		_lastFire = now;
+		FireBurst( count, GameObject );
+	}
+
+	private Angles AimError( Angles aim, Angles angles ) => new(
+		AngleDistance( ClampAngle( aim.pitch, Center.pitch, PitchRange ), angles.pitch ),
+		AngleDistance( ClampAngle( aim.yaw, Center.yaw, YawRange ), angles.yaw ), 0 );
+
+	private void UpdateAim( Angles error )
+	{
+		_motion.yaw = Math.Clamp( error.yaw * 10, -MathF.Abs( YawRate ), MathF.Abs( YawRate ) );
+		_motion.pitch = Math.Clamp( error.pitch * 10, -MathF.Abs( PitchRate ), MathF.Abs( PitchRate ) );
+	}
+
+	private void FireBurst( int count, GameObject attacker )
+	{
 		var muzzle = Muzzle;
 		for ( var i = 0; i < count; i++ )
-			if ( Bullet is >= 1 and <= 3 ) ShootBullet( muzzle );
+			if ( Bullet is >= 1 and <= 3 ) ShootBullet( muzzle, attacker );
 		Flash?.Spawn( Map, muzzle, SpriteScale, 60, 5, Color.White );
 		Smoke?.Spawn( Map, muzzle, SpriteScale, Game.Random.Float( 15, 20 ), 4, SmokeTint, Vector3.Up * Game.Random.Float( 40, 80 ) );
 		Fire( OnTrigger, GameObject );
 	}
 
-	private void ShootBullet( Vector3 muzzle )
+	private void ShootBullet( Vector3 muzzle, GameObject attacker )
 	{
 		var spread = Spread >= 0 && Spread < Spreads.Length ? Spreads[Spread] : 0;
 		float x, y;
@@ -163,7 +204,7 @@ public sealed class BrushTurret : MapEntity
 		var direction = WorldRotation.Forward + spread * (WorldRotation.Right * x + WorldRotation.Up * y);
 		var trace = Trace( muzzle, muzzle + direction * 4096 );
 		BulletEffects.Tracer( muzzle, trace.EndPosition );
-		BulletEffects.ApplyHit( trace, GameObject, GameObject, muzzle, BulletDamage == 0 ? DefaultDamage() : BulletDamage );
+		BulletEffects.ApplyHit( trace, attacker, GameObject, muzzle, BulletDamage == 0 ? DefaultDamage() : BulletDamage );
 	}
 
 	private float DefaultDamage() => (Bullet, SuitItem.Skill) switch
@@ -204,6 +245,7 @@ public sealed class BrushTurret : MapEntity
 
 	internal void RestoreGun( Transform transform, SavedGun state )
 	{
+		ReleaseController();
 		StopRotation();
 		WorldTransform = transform;
 		Transform.ClearInterpolation();

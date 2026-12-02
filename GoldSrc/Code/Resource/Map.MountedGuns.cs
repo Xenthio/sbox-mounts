@@ -4,8 +4,23 @@ namespace GoldSrc.Maps;
 
 partial class MapBuilder
 {
+	private void AddTurretControls( Entity entity, Vector3 mins, Vector3 maxs )
+	{
+		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = true, WorldPosition = entity.Origin, NetworkMode = NetworkMode.Object };
+		var controls = go.AddComponent<TurretControls>();
+		controls.TargetName = entity.TargetName;
+		var zone = go.AddComponent<BoxCollider>();
+		zone.Center = (mins + maxs) * 0.5f;
+		zone.Scale = maxs - mins;
+		zone.Static = true;
+		zone.IsTrigger = true;
+		RegisterTarget( entity, controls );
+		_wiring.Add( () => controls.Turret = _mapState.FindAll( entity.Target ).OfType<BrushTurret>().FirstOrDefault() );
+	}
+
 	private void AddMountedGun( GameObject go, Entity entity )
 	{
+		go.NetworkMode = NetworkMode.Object;
 		var gun = go.AddComponent<BrushTurret>();
 		gun.TargetName = entity.TargetName;
 		gun.Center = entity.Angles;

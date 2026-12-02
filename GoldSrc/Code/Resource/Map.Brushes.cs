@@ -71,6 +71,12 @@ partial class MapBuilder
 			return;
 		}
 
+		if ( className == "func_tankcontrols" && Host is HalfLifeMount )
+		{
+			AddTurretControls( entity, bspModel.Mins, bspModel.Maxs );
+			return;
+		}
+
 		var mountedGun = className == "func_tank" && Host is HalfLifeMount;
 		var rotating = mountedGun || className is "func_door_rotating" or "func_rot_button" or "func_rotating"
 			or "func_pendulum" or "func_platrot" or "momentary_rot_button" or "func_trackchange" or "func_trackautochange";
