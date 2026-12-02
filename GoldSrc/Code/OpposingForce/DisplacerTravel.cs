@@ -58,16 +58,19 @@ public sealed class DisplacerTravel : Component
 			.OrderBy( _ => Game.Random.Float() );
 		foreach ( var spawn in candidates )
 		{
-			var floor = player.Scene.Trace.Ray( spawn.WorldPosition, spawn.WorldPosition + Vector3.Down * 100 )
-				.IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger", "player", "playercontroller", "npc" ).Run();
-			var landing = floor.EndPosition + Vector3.Up;
-			if ( !floor.Hit ) landing = spawn.WorldPosition + Vector3.Up;
-			var hull = BBox.FromPositionAndSize( Vector3.Up * 35, new Vector3( 30, 30, 68 ) );
-			var blocked = player.Scene.Trace.Box( hull, landing, landing ).IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger" ).Run();
-			if ( !blocked.Hit && !blocked.StartedSolid )
-				return new( landing, spawn.WorldRotation, false );
+			if ( FindLanding( player, spawn ) is { } landing ) return landing;
 		}
 		return null;
+	}
+
+	internal static Destination? FindLanding( PlayerController player, SpawnPoint spawn )
+	{
+		var floor = player.Scene.Trace.Ray( spawn.WorldPosition, spawn.WorldPosition + Vector3.Down * 100 )
+			.IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger", "player", "playercontroller", "npc" ).Run();
+		var landing = (floor.Hit ? floor.EndPosition : spawn.WorldPosition) + Vector3.Up;
+		var hull = BBox.FromPositionAndSize( Vector3.Up * 35, new Vector3( 30, 30, 68 ) );
+		var blocked = player.Scene.Trace.Box( hull, landing, landing ).IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger" ).Run();
+		return blocked.Hit || blocked.StartedSolid ? null : new( landing, spawn.WorldRotation, false );
 	}
 
 	internal static void Depart( PlayerController player, Destination destination )
@@ -92,7 +95,7 @@ public sealed class DisplacerTravel : Component
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	private static void MovePlayer( PlayerController player, Vector3 position, Angles angles, float? gravity )
+	internal static void MovePlayer( PlayerController player, Vector3 position, Angles angles, float? gravity )
 	{
 		if ( !player.IsValid() || player.IsProxy ) return;
 		player.PreventGrounding( 0.1f );

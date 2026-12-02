@@ -271,7 +271,6 @@ public partial class HalfLifeMount : GameMount
 
 public partial class OpposingForceMount : GameMount
 {
-	internal override bool IsPlayerStart( string name ) => name == "info_ctfspawn";
 	public override string Ident => "opfor";
 	public override string Title => "Half-Life: Opposing Force";
 	public override long AppId => 50;

@@ -1,0 +1,105 @@
+using System;
+using GoldSrc.Maps;
+
+namespace GoldSrc.OpposingForce;
+
+[Hide]
+public sealed class CtfMatch : MapEntity
+{
+	[Property] public float FlagReturnTime { get; set; } = 30;
+	[Property] public float PowerupRespawnTime { get; set; } = 30;
+	[Property] public float CaptureAssistTime { get; set; } = 10;
+	[Property] public float DefendCarrierTime { get; set; } = 10;
+	[Property] public float BaseDefendDistance { get; set; } = 192;
+	[Property] public int MapScoreLimit { get; set; }
+	[Property] public string ScoreIcon { get; set; }
+	[Property] public string BlackMesaScoreIcon { get; set; }
+	[Property] public string OpposingForceScoreIcon { get; set; }
+
+	private const float SpawnClearance = 128;
+	private readonly Dictionary<Guid, CtfTeam> _connectionTeams = [];
+	private readonly HashSet<CtfPlayer> _assigned = [];
+	private readonly Dictionary<PlayerController, CtfTeam> _placed = [];
+	private readonly Dictionary<CtfTeam, CtfSpawn> _lastSpawn = [];
+	private TimeUntil _nextRosterCheck;
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !Networking.IsHost || !Map.IsValid() || _nextRosterCheck > 0 ) return;
+		_nextRosterCheck = 0.1f;
+		var players = Scene.GetAllComponents<PlayerController>().Where( p => p.Active && MapState.PlayerVitals( p ) is { Health: > 0 } ).ToArray();
+		var living = players.ToHashSet();
+		foreach ( var pawn in _placed.Keys.Where( p => !living.Contains( p ) ).ToArray() ) _placed.Remove( pawn );
+		var participants = players.Select( p => p.GetComponent<CtfPlayer>() ).Where( p => p.IsValid() ).ToList();
+		var reserved = new List<Vector3>();
+		_assigned.RemoveWhere( p => !p.IsValid() );
+
+		foreach ( var player in players )
+		{
+			var owner = player.Network.Owner;
+			var member = player.GetComponent<CtfPlayer>();
+			if ( member.IsValid() && member.Team == CtfTeam.Any ) continue;
+			var team = member.IsValid() ? member.Team : owner is not null && _connectionTeams.TryGetValue( owner.Id, out var previous )
+				? previous : FewestPlayers( participants );
+			if ( _placed.TryGetValue( player, out var placedTeam ) && placedTeam == team ) continue;
+
+			var destination = SelectSpawn( player, team, players, reserved ) ?? SelectSpawn( player, CtfTeam.Any, players, reserved );
+			if ( destination is not { } start ) continue;
+
+			if ( !member.IsValid() )
+			{
+				member = player.GameObject.AddComponent<CtfPlayer>();
+				member.Team = team;
+				_assigned.Add( member );
+				participants.Add( member );
+				player.GameObject.Network.Refresh( member );
+			}
+			if ( owner is not null ) _connectionTeams[owner.Id] = team;
+			_placed[player] = team;
+			reserved.Add( start.Position );
+			DisplacerTravel.MovePlayer( player, start.Position, start.Rotation.Angles(), null );
+		}
+	}
+
+	private static CtfTeam FewestPlayers( List<CtfPlayer> players ) =>
+		players.Count( p => p.Team == CtfTeam.BlackMesa ) <= players.Count( p => p.Team == CtfTeam.OpposingForce )
+			? CtfTeam.BlackMesa : CtfTeam.OpposingForce;
+
+	private DisplacerTravel.Destination? SelectSpawn( PlayerController player, CtfTeam team, PlayerController[] players, List<Vector3> reserved )
+	{
+		var starts = Map.Entities.OfType<CtfSpawn>().Where( s => s.IsValid() && s.Team == team ).ToArray();
+		if ( starts.Length == 0 ) return null;
+
+		var previous = Array.IndexOf( starts, _lastSpawn.GetValueOrDefault( team ) );
+		var first = (previous + Game.Random.Int( 1, 5 )) % starts.Length;
+		for ( var i = 0; i < starts.Length; ++i )
+		{
+			var candidate = starts[(first + i) % starts.Length];
+			if ( !candidate.AvailableTo( player ) ) continue;
+			var position = candidate.WorldPosition;
+			if ( reserved.Any( origin => origin.DistanceSquared( position ) < SpawnClearance * SpawnClearance )
+				|| players.Any( other => other != player && other.WorldPosition.DistanceSquared( position ) < SpawnClearance * SpawnClearance ) ) continue;
+
+			var landing = DisplacerTravel.FindLanding( player, candidate.Start );
+			if ( landing is null ) continue;
+			_lastSpawn[team] = candidate;
+			return landing;
+		}
+		return null;
+	}
+
+	protected override void OnDisabled()
+	{
+		foreach ( var member in _assigned )
+		{
+			if ( !member.IsValid() ) continue;
+			var owner = member.GameObject;
+			member.Destroy();
+			if ( Networking.IsHost && owner.IsValid() ) owner.Network.Refresh();
+		}
+		_assigned.Clear();
+		_connectionTeams.Clear();
+		_placed.Clear();
+		_lastSpawn.Clear();
+	}
+}

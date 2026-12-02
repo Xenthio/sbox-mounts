@@ -91,6 +91,8 @@ public partial class OpposingForceMount
 	internal override MapEntity CreatePointEntity( Entity entity )
 	{
 		if ( entity.ClassName == "item_nuclearbomb" ) return NuclearBombConsole.Create( this, entity );
+		if ( entity.ClassName is "info_ctfspawn" or "info_ctfspawn_powerup" or "info_ctfdetect" )
+			return CreateCtfEntity( entity );
 		if ( entity.ClassName is not ("info_displacer_xen_target" or "info_displacer_earth_target") )
 			return base.CreatePointEntity( entity );
 		var marker = new GameObject( true, entity.ClassName ) { WorldPosition = entity.Origin, WorldRotation = entity.Rotation };
