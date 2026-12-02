@@ -6,7 +6,8 @@ partial class MapBuilder
 {
 	private ExplosionEffect _mortarExplosion;
 
-	private static bool IsMountedGun( string name ) => name is "func_tank" or "func_tankmortar" or "func_tankrocket" or "func_tanklaser";
+	private bool IsMountedGun( string name ) => Host.ResolveMountedGunClass( name ) is
+		"func_tank" or "func_tankmortar" or "func_tankrocket" or "func_tanklaser";
 
 	private bool TrySpawnStudioGun( Entity entity )
 	{
@@ -78,14 +79,15 @@ partial class MapBuilder
 		if ( entity.GetString( "spritesmoke" ) is { Length: > 0 } smoke ) gun.Smoke = LoadEffectSprite( smoke );
 		gun.SmokeTint = new Color( entity.RenderColor.x / 255f, entity.RenderColor.y / 255f, entity.RenderColor.z / 255f );
 		gun.RotationSound = BuildSoundEvent( entity.GetString( "rotatesound" ) );
-		if ( entity.ClassName == "func_tankmortar" )
+		var gunClass = Host.ResolveMountedGunClass( entity.ClassName );
+		if ( gunClass == "func_tankmortar" )
 		{
 			gun.MortarMagnitude = entity.GetInt( "iMagnitude" );
 			gun.MortarExplosion = PrepareMortarExplosion();
 		}
-		if ( entity.ClassName == "func_tankrocket" && Host.FindMountPath( "models/rpgrocket.mdl" ) is { } rocket )
+		if ( gunClass == "func_tankrocket" && Host.FindMountPath( "models/rpgrocket.mdl" ) is { } rocket )
 			gun.RocketModel = $"mount://{Host.Ident}/{rocket}.vmdl";
-		if ( entity.ClassName == "func_tanklaser" )
+		if ( gunClass == "func_tanklaser" )
 		{
 			gun.UsesLaser = true;
 			_wiring.Add( () =>

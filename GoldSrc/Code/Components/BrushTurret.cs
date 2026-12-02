@@ -144,8 +144,7 @@ public sealed partial class BrushTurret : MapEntity
 			_lastFire = null;
 			return;
 		}
-		var sight = Trace( muzzle, eyes );
-		bool visible = !sight.Hit || HitTarget( sight, target );
+		var visible = HasSight( muzzle, eyes, target );
 		var targetPosition = visible ? targeting?.AimPoint( target, eyes ) ?? eyes : _lastTarget;
 		var delta = targetPosition - WorldPosition;
 		var aim = Rotation.LookAt( delta ).Angles();
@@ -176,6 +175,16 @@ public sealed partial class BrushTurret : MapEntity
 			.Where( player => MapState.PlayerVitals( player ) is not { Health: <= 0 } )
 			.OrderBy( player => player.EyePosition.DistanceSquared( muzzle ) )
 			.FirstOrDefault();
+	}
+
+	internal PlayerController SelectVisibleClient() => SelectPlayer( Muzzle );
+
+	internal bool HasSight( GameObject target ) => HasSight( Muzzle, Npc.TargetEyePosition( target ), target );
+
+	private bool HasSight( Vector3 muzzle, Vector3 eyes, GameObject target )
+	{
+		var sight = Trace( muzzle, eyes );
+		return !sight.Hit || HitTarget( sight, target );
 	}
 
 	private void FireWhenReady()
