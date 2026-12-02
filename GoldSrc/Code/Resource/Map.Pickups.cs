@@ -7,13 +7,14 @@ partial class MapBuilder
 {
 	private bool TrySpawnPickup( Entity entity )
 	{
-		if ( Host is not HalfLifeMount ) return false;
 		var name = entity.ClassName.ToLowerInvariant();
 		GameObject go;
 		var transform = new Transform( entity.Origin, entity.Rotation );
 		if ( name == "world_items" && entity.GetInt( "type" ) == 45 ) name = "item_suit";
 		var itemPath = $"mount://{Host.Ident}/entities/items/{name}.prefab";
-		if ( name == "weaponbox" || Host.GetByPath( itemPath ) is SuitItemLoader )
+		var hasSuitPrefab = Host.GetByPath( itemPath ) is SuitItemLoader;
+		if ( Host is not HalfLifeMount && !hasSuitPrefab ) return false;
+		if ( name == "weaponbox" || hasSuitPrefab )
 		{
 			if ( name == "weaponbox" )
 			{
@@ -28,6 +29,7 @@ partial class MapBuilder
 			}
 			var item = go.GetComponent<SuitItem>( true );
 			item.ShortLogon = (entity.SpawnFlags & 1) != 0;
+			ApplyPickupSequence( go, entity );
 			if ( name == "weaponbox" )
 			{
 				foreach ( var (key, value) in entity.KeyValues )
@@ -74,5 +76,16 @@ partial class MapBuilder
 		}
 		go.Enabled = true;
 		return true;
+	}
+
+	private void ApplyPickupSequence( GameObject pickup, Entity entity )
+	{
+		if ( pickup.GetComponent<SkinnedModelRenderer>( true ) is not { } renderer ||
+			Host.GetByPath( renderer.Model.ResourcePath ) is not ModelLoader loader ) return;
+		var index = entity.GetInt( "sequence" );
+		var clip = loader.Sequences.ElementAtOrDefault( index ) ?? loader.Sequences.FirstOrDefault();
+		if ( clip is null ) return;
+		renderer.Sequence.Name = clip.Name;
+		renderer.Sequence.PlaybackRate = 0;
 	}
 }

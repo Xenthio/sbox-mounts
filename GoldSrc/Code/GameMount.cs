@@ -260,7 +260,7 @@ public class OpposingForceMount : GameMount
 	public override IReadOnlyList<string> GameDirs => ["gearbox_hd", "gearbox"];
 }
 
-public class BlueShiftMount : GameMount
+public partial class BlueShiftMount : GameMount
 {
 	internal override bool SupportsMountedGuns => true;
 	internal override string NpcFallbackMount => "hl1";

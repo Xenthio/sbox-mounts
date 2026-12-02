@@ -43,7 +43,7 @@ partial class MapBuilder
 		component.UseMethods = [off, on, toggle is null ? null : nameof( MapEntity.SetValue ), toggle];
 		component.KillInput = kill;
 		_mapState.Entities.Add( component );
-		var studioRenderMode = component is Monster && entity.RenderMode != 0;
+		var studioRenderMode = component is Monster or SuitItem && entity.RenderMode != 0;
 		if ( studioRenderMode || !string.IsNullOrEmpty( entity.TargetName ) )
 			_wiring.Add( () => AddRenderAppearance( entity, component, initialMode: studioRenderMode ? 0 : null ) );
 	}

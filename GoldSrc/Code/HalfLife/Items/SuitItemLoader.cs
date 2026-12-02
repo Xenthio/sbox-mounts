@@ -2,7 +2,7 @@ using GoldSrc.Maps;
 
 namespace GoldSrc.HalfLife;
 
-internal sealed class SuitItemLoader( string className, string title, string modelPath ) : ResourceLoader<GameMount>
+internal sealed class SuitItemLoader( string className, string title, string modelPath, int? armourCharge = null ) : ResourceLoader<GameMount>
 {
 	PrefabFile _prefab;
 
@@ -17,17 +17,28 @@ internal sealed class SuitItemLoader( string className, string title, string mod
 		using ( builder.Scope() )
 		{
 			Game.ActiveScene.Enabled = false;
-			var root = Create( title, className, model );
+			var root = Create( title, className, model, studio: armourCharge.HasValue );
+			var item = root.GetComponent<SuitItem>( true );
+			item.ArmourCharge = armourCharge;
+			item.SoundMount = Host.Ident;
 			root.NetworkMode = NetworkMode.Object;
 			root.Enabled = true;
 		}
 		return _prefab = builder.Create();
 	}
 
-	internal static GameObject Create( string title, string className, Model model )
+	internal static GameObject Create( string title, string className, Model model, bool studio = false )
 	{
 		var root = new GameObject( false, title );
-		root.AddComponent<ModelRenderer>().Model = model;
+		ModelRenderer renderer;
+		if ( studio )
+		{
+			var skinned = root.AddComponent<SkinnedModelRenderer>();
+			skinned.UseAnimGraph = false;
+			renderer = skinned;
+		}
+		else renderer = root.AddComponent<ModelRenderer>();
+		renderer.Model = model;
 		var trigger = root.AddComponent<BoxCollider>();
 		trigger.Center = Vector3.Up * 8;
 		trigger.Scale = new Vector3( 32, 32, 16 );

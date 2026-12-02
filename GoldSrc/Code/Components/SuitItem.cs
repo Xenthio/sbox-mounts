@@ -5,6 +5,8 @@ public sealed class SuitItem : MapEntity, Component.ITriggerListener
 	[ConVar( "hl1_skill" )] public static int Skill { get; set; } = 1;
 	[Property] public string Item { get; set; }
 	[Property] public bool ShortLogon { get; set; }
+	[Property] public int? ArmourCharge { get; set; }
+	[Property] public string SoundMount { get; set; } = "hl1";
 	[Property] public Dictionary<string, int> Ammo { get; set; } = [];
 
 	protected override void OnStart()
@@ -30,7 +32,7 @@ public sealed class SuitItem : MapEntity, Component.ITriggerListener
 				player.GameObject.AddComponent<HevSuit>().Speak( ShortLogon ? "!HEV_A0" : "!HEV_AAx" );
 				break;
 			case "item_battery" when suit.IsValid() && vitals.Armour < 100:
-				vitals.Armour = System.Math.Min( 100, vitals.Armour + (Skill >= 3 ? 10 : 15) );
+				vitals.Armour = System.Math.Min( 100, vitals.Armour + (ArmourCharge ?? (Skill >= 3 ? 10 : 15)) );
 				suit.ReportCharge( vitals.Armour );
 				sound = "items/gunpickup2.wav";
 				break;
@@ -50,8 +52,12 @@ public sealed class SuitItem : MapEntity, Component.ITriggerListener
 			default:
 				return;
 		}
-		if ( sound is not null && Sandbox.Mounting.Directory.Get( "hl1" ) is HalfLifeMount mount )
-			mount.NpcAudio.Emit( sound, player.WorldPosition );
+		if ( sound is not null )
+		{
+			var mount = Sandbox.Mounting.Directory.Get( SoundMount ) as GameMount;
+			if ( mount?.NpcAudio.Emit( sound, player.WorldPosition ) != true )
+				(Sandbox.Mounting.Directory.Get( "hl1" ) as HalfLifeMount)?.NpcAudio.Emit( sound, player.WorldPosition );
+		}
 		Fire( OnTrigger, player.GameObject, detached: true );
 		Kill();
 	}
