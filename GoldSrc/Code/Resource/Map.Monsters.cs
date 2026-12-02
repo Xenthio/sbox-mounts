@@ -234,6 +234,8 @@ partial class MapBuilder
 			return;
 
 		script.Actor = actor;
+		if ( script.MoveTo == 0 && string.IsNullOrEmpty( script.TargetName ) && !string.IsNullOrEmpty( script.PlaySequence ) )
+			actor.Npc?.HoldMapPosition();
 
 		var idle = entity.GetString( "m_iszIdle" );
 		if ( !string.IsNullOrEmpty( entity.TargetName ) && string.IsNullOrEmpty( idle ) ) return;
