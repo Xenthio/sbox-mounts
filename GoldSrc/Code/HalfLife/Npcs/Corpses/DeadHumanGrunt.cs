@@ -1,3 +1,6 @@
+using GoldSrc.Bsp;
+using GoldSrc.Maps;
+
 namespace GoldSrc.HalfLife;
 
 [Title( "Dead Human Grunt" ), Category( "Half-Life" )]
@@ -15,8 +18,27 @@ public sealed class DeadHumanGrunt : PosedCorpse
 
 	[Property] public bool Commander { get; set; }
 	[Property] public bool HasGun { get; set; } = true;
+	[Property, Hide] public int PackedBody { get; set; } = -1;
+	[Property, Hide] public int Skin { get; set; }
+
+	internal override void ApplyMapProperties( Entity entity )
+	{
+		Pose = (Position)entity.GetInt( "pose" );
+		var body = entity.GetInt( "body" );
+		// The first four values are legacy head and weapon presets.
+		PackedBody = body >= 4 ? body : -1;
+		Skin = PackedBody >= 0 ? entity.GetInt( "skin" ) : 0;
+		Commander = (body & 1) != 0;
+		HasGun = (body & 2) == 0;
+	}
+
 	internal override void SetBody()
 	{
+		if ( PackedBody >= 0 )
+		{
+			MapBuilder.ApplyBody( Renderer, PackedBody, Skin );
+			return;
+		}
 		Renderer.SetBodyGroup( "heads", Commander ? 1 : 0 );
 		Renderer.SetBodyGroup( "weapons", HasGun ? 0 : 2 );
 	}

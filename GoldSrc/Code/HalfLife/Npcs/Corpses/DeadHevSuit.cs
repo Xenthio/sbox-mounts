@@ -1,3 +1,5 @@
+using GoldSrc.Bsp;
+
 namespace GoldSrc.HalfLife;
 
 [Title( "Dead HEV Suit" ), Category( "Half-Life" )]
@@ -13,6 +15,8 @@ public sealed class DeadHevSuit : PosedCorpse
 		Position.Table => "deadtable",
 		_ => "deadback"
 	};
+
+	internal override void ApplyMapProperties( Entity entity ) => Pose = (Position)entity.GetInt( "pose" );
 
 	internal override void SetBody() => Renderer.SetBodyGroup( "head", 1 );
 }

@@ -103,11 +103,15 @@ partial class MapBuilder
 			}
 			RegisterMonster( go, entity, npc.Renderer, npc );
 		}
-		else if ( !string.IsNullOrEmpty( entity.TargetName ) )
+		else
 		{
-			var marker = go.AddComponent<Relay>();
-			marker.TargetName = entity.TargetName;
-			RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+			go.GetComponent<PosedCorpse>( true )?.ApplyMapProperties( entity );
+			if ( !string.IsNullOrEmpty( entity.TargetName ) )
+			{
+				var marker = go.AddComponent<Relay>();
+				marker.TargetName = entity.TargetName;
+				RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+			}
 		}
 		go.Enabled = true;
 		return true;
@@ -180,6 +184,11 @@ partial class MapBuilder
 				skin = 1;
 		}
 
+		ApplyBody( renderer, body, skin );
+	}
+
+	internal static void ApplyBody( SkinnedModelRenderer renderer, int body, int skin )
+	{
 		var parts = renderer.Model?.Parts.All;
 		if ( parts is not null )
 		{

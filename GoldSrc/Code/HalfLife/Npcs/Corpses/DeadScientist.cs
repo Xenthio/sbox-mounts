@@ -1,3 +1,6 @@
+using GoldSrc.Bsp;
+using GoldSrc.Maps;
+
 namespace GoldSrc.HalfLife;
 
 [Title( "Dead Scientist" ), Category( "Half-Life" )]
@@ -10,7 +13,7 @@ public sealed class DeadScientist : PosedCorpse
 	{
 		Position.Stomach => "lying_on_stomach",
 		Position.Sitting => "dead_sitting",
-		Position.Hanging => "hanging_idle",
+		Position.Hanging => "dead_hang",
 		Position.TableOne => "dead_table1",
 		Position.TableTwo => "dead_table2",
 		Position.TableThree => "dead_table3",
@@ -18,10 +21,17 @@ public sealed class DeadScientist : PosedCorpse
 	};
 
 	[Property, Range( -1, 3 )] public int Head { get; set; } = -1;
+
+	internal override void ApplyMapProperties( Entity entity )
+	{
+		Pose = (Position)entity.GetInt( "pose" );
+		Head = entity.GetInt( "body" );
+	}
+
 	internal override void SetBody()
 	{
 		var head = ScientistBase.ResolveBody( Head, GameObject );
-		Renderer.SetBodyGroup( "heads", head );
+		MapBuilder.ApplyBody( Renderer, head, 0 );
 		Renderer.MaterialGroup = head == 2 ? "Skin 1" : "Skin 0";
 	}
 }
