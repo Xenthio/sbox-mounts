@@ -12,6 +12,13 @@ public partial class OpposingForceMount
 	internal override string WeaponDefinitionMount => "hl1";
 	internal override bool IsAnimatedGameplayModel( string relativePath ) => relativePath.Equals( SporePlant.ModelFile, StringComparison.OrdinalIgnoreCase );
 
+	internal const string GrappleSurfaceRoot = "mount://opfor/surfaces/grapple/";
+
+	internal override string MapCollisionSurfacePath( char type, string textureName ) =>
+		textureName.StartsWith( "xeno_grapple", StringComparison.OrdinalIgnoreCase )
+			? $"{GrappleSurfaceRoot}{GoldSrcSurfaces.Get( type ).Name}.surface"
+			: base.MapCollisionSurfacePath( type, textureName );
+
 	private const string CrateGibModel = "models/med_crategibs.mdl";
 
 	private static readonly string[] TurretSprites =
@@ -39,6 +46,8 @@ public partial class OpposingForceMount
 	{
 		var mount = base.Mount( context );
 		if ( !IsMounted ) return mount;
+		foreach ( var surface in GoldSrcSurfaces.GetDefinitions( SurfaceProfile ) )
+			context.Add( ResourceType.GameResource, $"surfaces/grapple/{surface.Name}.surface", new GoldSrcSurfaceLoader( surface ) );
 		MountRifleAmmo( context, "5.56mm Belt", "w_saw_clip", MachineGun.AmmoPool, MachineGun.MagazineSize );
 		MountRifleAmmo( context, "7.62mm Magazine", "w_m40a1clip", SniperRifle.AmmoPool, SniperRifle.MagazineSize );
 		if ( FindMountPath( SporePlant.ModelFile ) is { } sporePlant )
