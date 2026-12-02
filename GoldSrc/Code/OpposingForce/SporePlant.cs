@@ -13,7 +13,12 @@ public sealed class SporePlant : Component, Component.ITriggerListener, Componen
 	private const float RegrowTime = 10;
 
 	[Property] public BaseAmmoResource Ammo { get; set; }
-	[Sync( SyncFlags.FromHost )] private Growth State { get; set; }
+	[Sync( SyncFlags.FromHost )] private int GrowthState { get; set; }
+	private Growth State
+	{
+		get => (Growth)GrowthState;
+		set => GrowthState = (int)value;
+	}
 	private Growth? _shown;
 	private TimeUntil _nextGrowth;
 	internal bool Available => State is Growth.Growing or Growth.Ripe;
