@@ -26,7 +26,12 @@ public sealed class ShockTrooper : Npc
 	internal override void OnModelLoaded( ModelLoader loader ) => EyeHeight = loader.EyePosition.z;
 
 	protected override Relationship GetFallbackRelationship( GameObject other ) =>
-		other.GetComponent<Npc>() is AlienGrunt or Gargantua ? new( Disposition.Hostile, 3 ) : base.GetFallbackRelationship( other );
+		other.GetComponent<Npc>() switch
+		{
+			AlienGrunt or Gargantua => new( Disposition.Hostile, 3 ),
+			{ Classification: MonsterClass.AlienWeapon } => new( Disposition.Hostile ),
+			_ => base.GetFallbackRelationship( other )
+		};
 
 	protected override void OnStart()
 	{
@@ -49,7 +54,8 @@ public sealed class ShockTrooper : Npc
 	{
 		var offset = target.WorldPosition - WorldPosition;
 		var dot = WorldRotation.Forward.Dot( offset.Normal );
-		if ( offset.LengthSquared <= 64 * 64 && dot >= 0.7f && Find( "frontkick" ) is { } kick )
+		if ( offset.LengthSquared <= 64 * 64 && dot >= 0.7f &&
+			ClassOf( target ) is not (MonsterClass.AlienWeapon or MonsterClass.PlayerWeapon) && Find( "frontkick" ) is { } kick )
 		{
 			Movement?.Stop();
 			PlayAction( kick );
