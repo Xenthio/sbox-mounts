@@ -21,6 +21,7 @@ public sealed class ScriptedSequence : MapEntity
 
 	private TimeUntil? _autoStart;
 	private GameObject _pendingActivator;
+	[Property, Hide] public Transform? StartupCorpseMark { get; set; }
 
 	internal bool RunsOnStartup => string.IsNullOrEmpty( TargetName ) &&
 		(!string.IsNullOrEmpty( PlaySequence ) || MoveTo is 1 or 2 || !string.IsNullOrEmpty( Target ));

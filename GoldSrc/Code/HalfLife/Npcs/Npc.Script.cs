@@ -82,6 +82,11 @@ public partial class Npc
 		_scriptActivator = activator;
 		_resume = resume;
 		_scriptMark = script.WorldTransform;
+		if ( resume is null && script.StartupCorpseMark is { } mark && script.Actor?.Npc == this )
+		{
+			WorldTransform = script.WorldTransform.ToWorld( mark );
+			Transform.ClearInterpolation();
+		}
 		ScriptApproach = resume?.Approach ?? script.MoveTo;
 		_navigationEntry = null;
 		_needsNavigationEntry = ScriptApproach is 1 or 2 && Definition.Movement == NpcMovement.Ground && MapNavigation.IsValid();
@@ -147,6 +152,11 @@ public partial class Npc
 		var ending = script.LeaveCorpse ? Find( script.PlaySequence ) : null;
 		ScriptedCorpse = ending?.Events.Any( e => e.Index == 1000 ) == true;
 		ScriptedIdle = ScriptedCorpse ? ending.Name : null;
+		if ( ScriptedCorpse && script.StartupCorpseMark is { } mark && script.Actor?.Npc == this )
+		{
+			WorldTransform = script.WorldTransform.ToWorld( mark );
+			Transform.ClearInterpolation();
+		}
 		script.Finish( activator );
 	}
 

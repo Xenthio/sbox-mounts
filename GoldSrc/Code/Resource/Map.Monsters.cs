@@ -238,6 +238,7 @@ partial class MapBuilder
 		{
 			actor.Npc.HoldMapPosition();
 			actor.Npc.ScriptedIdle ??= "idle";
+			if ( script.LeaveCorpse ) script.StartupCorpseMark = script.WorldTransform.ToLocal( actor.WorldTransform );
 		}
 
 		var idle = entity.GetString( "m_iszIdle" );
