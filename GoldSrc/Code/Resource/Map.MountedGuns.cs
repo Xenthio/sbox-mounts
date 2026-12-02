@@ -6,6 +6,33 @@ partial class MapBuilder
 {
 	private ExplosionEffect _mortarExplosion;
 
+	private static bool IsMountedGun( string name ) => name is "func_tank" or "func_tankmortar" or "func_tankrocket" or "func_tanklaser";
+
+	private bool TrySpawnStudioGun( Entity entity )
+	{
+		if ( LoadMountedModel( entity.GetString( "model" ) ) is not { IsError: false } model ) return false;
+		var go = CreatePoint( entity );
+		var renderer = go.AddComponent<SkinnedModelRenderer>();
+		renderer.Model = model;
+		renderer.UseAnimGraph = false;
+		renderer.Sequence.Name = model.AnimationNames.FirstOrDefault();
+		renderer.Sequence.PlaybackRate = 0;
+		ApplyBody( renderer, entity );
+
+		var bounds = model.Bounds;
+		if ( Host.GetByPath( model.ResourcePath ) is ModelLoader { Sequences: [{ Description: var idle }, ..] }
+			&& (idle.Max - idle.Min).LengthSquared > 0 )
+			bounds = new( idle.Min, idle.Max );
+		if ( bounds.Size.LengthSquared > 0 )
+		{
+			var collider = go.AddComponent<BoxCollider>();
+			collider.Center = bounds.Center;
+			collider.Scale = bounds.Size;
+		}
+		AddMountedGun( go, entity );
+		return true;
+	}
+
 	private void AddTurretControls( Entity entity, Vector3 mins, Vector3 maxs )
 	{
 		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = true, WorldPosition = entity.Origin, NetworkMode = NetworkMode.Object };

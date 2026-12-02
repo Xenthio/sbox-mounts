@@ -71,13 +71,13 @@ partial class MapBuilder
 			return;
 		}
 
-		if ( className == "func_tankcontrols" && Host is HalfLifeMount )
+		if ( className == "func_tankcontrols" && Host.SupportsMountedGuns )
 		{
 			AddTurretControls( entity, bspModel.Mins, bspModel.Maxs );
 			return;
 		}
 
-		var mountedGun = Host is HalfLifeMount && className is "func_tank" or "func_tankmortar" or "func_tankrocket" or "func_tanklaser";
+		var mountedGun = Host.SupportsMountedGuns && IsMountedGun( className );
 		var rotating = mountedGun || className is "func_door_rotating" or "func_rot_button" or "func_rotating"
 			or "func_pendulum" or "func_platrot" or "momentary_rot_button" or "func_trackchange" or "func_trackautochange";
 		var center = rotating || className is "func_tracktrain" or "func_train" ? Vector3.Zero : (bspModel.Mins + bspModel.Maxs) * 0.5f;

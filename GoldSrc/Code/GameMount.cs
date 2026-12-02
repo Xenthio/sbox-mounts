@@ -13,6 +13,7 @@ public abstract partial class GameMount : BaseGameMount
 	public override long? SteamAppId => AppId;
 
 	public abstract IReadOnlyList<string> GameDirs { get; }
+	internal virtual bool SupportsMountedGuns => false;
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,
@@ -236,6 +237,7 @@ public abstract partial class GameMount : BaseGameMount
 
 public partial class HalfLifeMount : GameMount
 {
+	internal override bool SupportsMountedGuns => true;
 
 	public override string Ident => "hl1";
 	public override string Title => "Half-Life";

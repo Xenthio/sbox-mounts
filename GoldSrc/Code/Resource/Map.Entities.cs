@@ -67,6 +67,8 @@ partial class MapBuilder
 			return;
 		}
 
+		if ( Host.SupportsMountedGuns && IsMountedGun( entity.ClassName ) && TrySpawnStudioGun( entity ) ) return;
+
 		SpawnPointEntity( bsp, entity );
 	}
 
