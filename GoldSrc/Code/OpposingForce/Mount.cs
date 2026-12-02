@@ -1,3 +1,4 @@
+using System;
 using GoldSrc.Bsp;
 using GoldSrc.Maps;
 using GoldSrc.OpposingForce;
@@ -6,6 +7,42 @@ namespace GoldSrc;
 
 public partial class OpposingForceMount
 {
+	private static readonly string[] TurretSprites =
+	[
+		"sprites/laserbeam.spr", "sprites/muzzleflash.spr", "sprites/muzzleflash2.spr",
+		"sprites/zerogxplode.spr", "sprites/steam1.spr"
+	];
+
+	private static readonly string[] MortarSounds =
+	[
+		"sound/weapons/explode3.wav", "sound/weapons/explode4.wav", "sound/weapons/explode5.wav"
+	];
+
+	protected override string FindFallbackFile( string relativePath )
+	{
+		if ( !TurretSprites.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) &&
+			!MortarSounds.Contains( relativePath, StringComparer.OrdinalIgnoreCase ) ) return null;
+
+		var path = $"valve/{relativePath}";
+		return HasContent( path ) ? path : null;
+	}
+
+	protected override Task Mount( MountContext context )
+	{
+		var mount = base.Mount( context );
+		foreach ( var sprite in TurretSprites )
+		{
+			if ( FindFile( sprite ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
+				MountSprite( context, path );
+		}
+		foreach ( var sample in MortarSounds )
+		{
+			if ( FindFile( sample ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
+				context.Add( ResourceType.Sound, path, new WavSoundLoader( path ) );
+		}
+		return mount;
+	}
+
 	internal override bool SupportsMountedGuns => true;
 
 	internal override string ResolveMountedGunClass( string name ) => name switch
