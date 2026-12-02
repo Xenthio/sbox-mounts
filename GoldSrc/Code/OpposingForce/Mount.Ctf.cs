@@ -83,6 +83,17 @@ public partial class OpposingForceMount
 		return flag;
 	}
 
+	internal static CtfControlTrigger CreateCtfControl( GameObject go, Entity entity )
+	{
+		var control = go.AddComponent<CtfControlTrigger>();
+		control.TargetName = entity.TargetName;
+		control.Team = ReadCtfTeam( entity );
+		control.TeamPoints = (int)entity.GetFloat( "team_score" );
+		var delay = entity.GetFloat( "trigger_delay", 5 );
+		control.Cooldown = delay == 0 ? 5 : delay;
+		return control;
+	}
+
 	private static CtfTeam ReadCtfTeam( Entity entity ) => ParseCtfTeam( entity.GetInt( "team_no" ) );
 
 	private static CtfTeam ParseCtfTeam( int number ) => number switch

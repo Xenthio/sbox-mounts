@@ -9,11 +9,19 @@ partial class MapBuilder
 	private bool SpawnSpecialTriggerVolume( Entity entity, BspModel model )
 	{
 		var xenReturn = Host is OpposingForceMount && entity.ClassName == "trigger_xen_return";
-		if ( !xenReturn && entity.ClassName is not ("trigger_teleport" or "trigger_gravity" or "trigger_push" or "trigger_monsterjump") ) return false;
+		var ctfControl = Host is OpposingForceMount && entity.ClassName == "trigger_ctfgeneric";
+		if ( !xenReturn && !ctfControl && entity.ClassName is not ("trigger_teleport" or "trigger_gravity" or "trigger_push" or "trigger_monsterjump") ) return false;
 		var center = (model.Mins + model.Maxs) * 0.5f;
 		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = true };
 		go.WorldPosition = entity.Origin + center;
 		AddCollider( go, GetTriggerPhysics( entity.BrushModelIndex, model.Maxs - model.Mins ), true, trigger: true );
+		if ( ctfControl )
+		{
+			var control = OpposingForceMount.CreateCtfControl( go, entity );
+			RegisterTarget( entity, control );
+			WireTrigger( entity, control, entity.GetInt( "triggerstate" ) == 2 ? UseType.On : UseType.Off, delayed: false );
+			return true;
+		}
 		if ( xenReturn )
 		{
 			var portal = go.AddComponent<XenReturn>();

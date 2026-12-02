@@ -16,8 +16,8 @@ public sealed class CtfMatch : MapEntity
 	[Property] public string BlackMesaScoreIcon { get; set; }
 	[Property] public string OpposingForceScoreIcon { get; set; }
 
-	[Sync( SyncFlags.FromHost )] public int BlackMesaCaptures { get; private set; }
-	[Sync( SyncFlags.FromHost )] public int OpposingForceCaptures { get; private set; }
+	[Sync( SyncFlags.FromHost )] public int BlackMesaScore { get; private set; }
+	[Sync( SyncFlags.FromHost )] public int OpposingForceScore { get; private set; }
 
 	private const float SpawnClearance = 128;
 	private readonly Dictionary<Guid, CtfTeam> _connectionTeams = [];
@@ -78,9 +78,14 @@ public sealed class CtfMatch : MapEntity
 		stolen.ReturnHome();
 		home.AwardAssist( member );
 		member.AddPoints( 10 );
-		if ( home.Team == CtfTeam.BlackMesa ) BlackMesaCaptures++;
-		else OpposingForceCaptures++;
+		AddTeamScore( home.Team, 1 );
 		return true;
+	}
+
+	internal void AddTeamScore( CtfTeam team, int points )
+	{
+		if ( team == CtfTeam.BlackMesa ) BlackMesaScore += points;
+		if ( team == CtfTeam.OpposingForce ) OpposingForceScore += points;
 	}
 
 	private static CtfTeam FewestPlayers( List<CtfPlayer> players ) =>
