@@ -4,7 +4,7 @@ using GoldSrc.Maps;
 namespace GoldSrc.OpposingForce;
 
 [Hide]
-public sealed class CtfPlayer : Component, PlayerController.IEvents
+public sealed partial class CtfPlayer : Component, PlayerController.IEvents, GoldSrc.HalfLife.IStudioReloadCapacity
 {
 	[Sync( SyncFlags.FromHost )] private int TeamNumber { get; set; }
 	[Sync( SyncFlags.FromHost )] public int ObjectivePoints { get; private set; }
@@ -55,7 +55,9 @@ public sealed class CtfPlayer : Component, PlayerController.IEvents
 
 	protected override void OnFixedUpdate()
 	{
-		if ( !Networking.IsHost || _nextCharge > 0 ) return;
+		if ( !Networking.IsHost ) return;
+		UpdateBackpack();
+		if ( _nextCharge > 0 ) return;
 		_nextCharge = 0.5f;
 		var player = GetComponent<PlayerController>();
 		if ( !player.IsValid() || MapState.PlayerVitals( player ) is not { Health: > 0 } vitals )

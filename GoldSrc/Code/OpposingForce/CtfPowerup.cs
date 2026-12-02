@@ -105,6 +105,7 @@ public sealed class CtfPowerup : MapEntity
 			Available = _airborne = _relocating = false;
 			if ( Kind == CtfPowerupKind.Health && MapState.PlayerVitals( player ) is { Health: < 100 } vitals )
 				vitals.Health = MathF.Min( 100, vitals.Health + (SuitItem.Skill >= 3 ? 10 : 15) );
+			if ( Kind == CtfPowerupKind.Backpack ) CtfPlayer.CollectBackpack( player );
 			Map.SourceMount?.NpcAudio.Emit( "items/ammopickup1.wav", player.WorldPosition );
 			Fire( Map.BuildOutput( Target ), player.GameObject );
 			return;

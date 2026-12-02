@@ -73,7 +73,7 @@ public sealed class SporeLauncher : ProjectileWeapon
 	protected override void OnReloadInserted()
 	{
 		base.OnReloadInserted();
-		if ( Clip1 < ClipMaxSize && Ammo1 > 0 ) PlayInsert();
+		if ( Clip1 < ReloadFillTarget && Ammo1 > 0 ) PlayInsert();
 	}
 
 	private void PlayInsert()
