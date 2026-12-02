@@ -43,23 +43,25 @@ partial class MapBuilder
 		component.UseMethods = [off, on, toggle is null ? null : nameof( MapEntity.SetValue ), toggle];
 		component.KillInput = kill;
 		_mapState.Entities.Add( component );
-		if ( !string.IsNullOrEmpty( entity.TargetName ) )
-			_wiring.Add( () => AddRenderAppearance( entity, component ) );
+		var studioRenderMode = component is Monster && entity.RenderMode != 0;
+		if ( studioRenderMode || !string.IsNullOrEmpty( entity.TargetName ) )
+			_wiring.Add( () => AddRenderAppearance( entity, component, initialMode: studioRenderMode ? 0 : null ) );
 	}
 
-	private static void AddRenderAppearance( Entity entity, MapEntity component )
+	private static void AddRenderAppearance( Entity entity, MapEntity component, int? initialMode = null )
 	{
 		var renderers = component.GetComponentsInChildren<ModelRenderer>( true ).ToList();
 		if ( renderers.Count == 0 ) return;
 		var appearance = component.GameObject.AddComponent<RenderAppearance>( false );
 		appearance.Renderers = renderers;
-		appearance.InitialMode = entity.RenderMode;
+		appearance.InitialMode = initialMode ?? entity.RenderMode;
 		appearance.RenderMode = entity.RenderMode;
 		appearance.RenderFx = entity.GetInt( "renderfx" );
 		appearance.RenderAmount = entity.GetFloat( "renderamt" );
 		var color = entity.RenderColor;
 		appearance.RenderColor = new Color( color.x / 255f, color.y / 255f, color.z / 255f );
 		appearance.CaptureMaterials();
+		appearance.Applied = initialMode.HasValue;
 		appearance.Enabled = true;
 	}
 
