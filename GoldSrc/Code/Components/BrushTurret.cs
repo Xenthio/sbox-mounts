@@ -127,10 +127,7 @@ public sealed partial class BrushTurret : MapEntity
 	{
 		_motion = default;
 		var muzzle = Muzzle;
-		var target = Scene.GetAllComponents<PlayerController>()
-			.Where( player => MapState.PlayerVitals( player ) is not { Health: <= 0 } )
-			.OrderBy( player => player.EyePosition.DistanceSquared( muzzle ) )
-			.FirstOrDefault();
+		var target = SelectPlayer( muzzle );
 		_nextThink = target.IsValid() ? 0.1f : 2f;
 		if ( !target.IsValid() )
 		{
@@ -165,6 +162,17 @@ public sealed partial class BrushTurret : MapEntity
 			: MathF.Abs( error.yaw ) < YawTolerance && MathF.Abs( error.pitch ) < PitchTolerance;
 		if ( Time.Now - _lastSight < Persistence && linedUp ) FireWhenReady();
 		else _lastFire = null;
+	}
+
+	private PlayerController SelectPlayer( Vector3 muzzle )
+	{
+		if ( Map.IsValid() && Map.ClientVisibility is { } visibility )
+			// GoldSrc checks the gun's origin against the selected client's visibility row.
+			return Map.VisibleClient( visibility, WorldPosition );
+		return Scene.GetAllComponents<PlayerController>()
+			.Where( player => MapState.PlayerVitals( player ) is not { Health: <= 0 } )
+			.OrderBy( player => player.EyePosition.DistanceSquared( muzzle ) )
+			.FirstOrDefault();
 	}
 
 	private void FireWhenReady()

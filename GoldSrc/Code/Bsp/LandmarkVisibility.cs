@@ -6,24 +6,12 @@ internal sealed class LandmarkVisibility( Node[] nodes, Plane[] planes, byte[] v
 	internal static LandmarkVisibility From( BspFile bsp, Vector3 origin )
 	{
 		if ( bsp.Nodes.Length == 0 ) return null;
-		int index = 0;
-		while ( index >= 0 )
-		{
-			var node = bsp.Nodes[index];
-			var plane = bsp.Planes[node.PlaneNum];
-			index = node.Child( Vector3.Dot( plane.Normal, origin ) > plane.Distance ? 0 : 1 );
-		}
-		var offset = bsp.Leaves[~index].VisOffset;
+		var leaf = BspVisibility.FindLeaf( bsp.Nodes, bsp.Planes, 0, origin );
+		if ( leaf < 0 || leaf >= bsp.Leaves.Length ) return null;
+		var offset = bsp.Leaves[leaf].VisOffset;
 		if ( offset < 0 || bsp.Visibility.Length == 0 ) return null;
 
-		// A zero byte is followed by the number of empty bytes in the run.
-		var row = new byte[(bsp.Models[0].VisLeafCount + 7) / 8];
-		for ( int i = 0; i < row.Length && offset < bsp.Visibility.Length; )
-		{
-			var value = bsp.Visibility[offset++];
-			if ( value != 0 ) row[i++] = value;
-			else if ( offset < bsp.Visibility.Length ) i += bsp.Visibility[offset++];
-		}
+		var row = BspVisibility.DecodeRow( bsp.Visibility, offset, (bsp.Models[0].VisLeafCount + 7) / 8 );
 		return new( bsp.Nodes, bsp.Planes, row );
 	}
 
@@ -31,12 +19,7 @@ internal sealed class LandmarkVisibility( Node[] nodes, Plane[] planes, byte[] v
 
 	private bool Intersects( int index, Vector3 center, Vector3 halfSize )
 	{
-		if ( index < 0 )
-		{
-			// Leaf zero is solid and has no bit in the PVS.
-			int bit = ~index - 1;
-			return bit >= 0 && bit / 8 < visible.Length && (visible[bit / 8] & (1 << (bit % 8))) != 0;
-		}
+		if ( index < 0 ) return BspVisibility.ContainsLeaf( visible, ~index );
 		var node = nodes[index];
 		var plane = planes[node.PlaneNum];
 		float distance = Vector3.Dot( plane.Normal, center ) - plane.Distance;

@@ -12,6 +12,7 @@ internal sealed class MapLoader( string filePath ) : SceneLoader<GameMount>
 	// The serialized scene refers to generated resources by name. Keep them alive for its lifetime.
 	private MapBuilder builder;
 	internal Bsp.LandmarkVisibility VisibilityAt( int entity ) => builder?.LandmarkVisibility.GetValueOrDefault( entity );
+	internal BspVisibility ClientVisibility => builder?.ClientVisibility;
 
 	protected override Texture GetThumbnail()
 	{
@@ -41,6 +42,7 @@ internal sealed partial class MapBuilder( GameMount host, string filePath, strin
 	private LightStyles _lightStyles;
 	private MapState _mapState;
 	internal Dictionary<int, LandmarkVisibility> LandmarkVisibility { get; } = [];
+	internal BspVisibility ClientVisibility { get; private set; }
 
 	internal void Build()
 	{
@@ -58,12 +60,15 @@ internal sealed partial class MapBuilder( GameMount host, string filePath, strin
 		_lightStyles = world.AddComponent<LightStyles>();
 		_mapState = world.AddComponent<MapState>();
 		_mapState.MountIdent = Host.Ident;
+		_mapState.BspScenePath = resourcePath;
 		AddRenderers( world, geometry, Color.White );
 		AddCollider( world, geometry.Physics, true );
 		_decalReceivers.Add( (bsp.Models[0], world, Vector3.Zero) );
 
 		SpawnSkyBox( bsp );
 		SpawnEntities( bsp );
+		if ( bsp.Nodes.Length > 0 && _mapState.Entities.Any( entity => entity is BrushTurret { PlayerControlled: false } ) )
+			ClientVisibility = new( bsp );
 		CreateStaticRenderers( world );
 		SpawnLightProbes( bsp );
 	}
