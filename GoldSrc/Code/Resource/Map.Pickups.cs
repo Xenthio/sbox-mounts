@@ -44,7 +44,9 @@ partial class MapBuilder
 				{
 					if ( !int.TryParse( value, out var count ) || count <= 0 || EntityFields.Contains( key ) ) continue;
 					var pool = key.ToLowerInvariant() switch { "trip mine" => "tripmines", "satchel charge" => "satchels", "hand grenade" => "grenades", _ => key.ToLowerInvariant() };
-					var ammoPath = $"mount://{Host.WeaponDefinitionMount}/ammo/{pool}.ammo";
+					var ammoPath = $"mount://{Host.Ident}/ammo/{pool}.ammo";
+					if ( Host.GetByPath( ammoPath ) is null )
+						ammoPath = $"mount://{Host.WeaponDefinitionMount}/ammo/{pool}.ammo";
 					if ( GameResource.Load<BaseAmmoResource>( ammoPath ) is not null ) item.Ammo[ammoPath] = count;
 				}
 			}
