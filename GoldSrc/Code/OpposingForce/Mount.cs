@@ -10,6 +10,7 @@ public partial class OpposingForceMount
 {
 	internal override bool UsesHalfLifeSuitItems => true;
 	internal override string WeaponDefinitionMount => "hl1";
+	internal override bool IsLoopingSound( string path ) => path == "sound/" + NuclearBombConsole.TickingSample;
 	internal override bool IsAnimatedGameplayModel( string relativePath ) => relativePath.Equals( SporePlant.ModelFile, StringComparison.OrdinalIgnoreCase );
 
 	internal override GibPresentation? GetGibPresentation( string modelPath ) =>
@@ -89,6 +90,7 @@ public partial class OpposingForceMount
 
 	internal override MapEntity CreatePointEntity( Entity entity )
 	{
+		if ( entity.ClassName == "item_nuclearbomb" ) return NuclearBombConsole.Create( this, entity );
 		if ( entity.ClassName is not ("info_displacer_xen_target" or "info_displacer_earth_target") )
 			return base.CreatePointEntity( entity );
 		var marker = new GameObject( true, entity.ClassName ) { WorldPosition = entity.Origin, WorldRotation = entity.Rotation };

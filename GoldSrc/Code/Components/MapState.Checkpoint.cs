@@ -39,6 +39,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public TrackTrain.SavedTrain Train { get; set; }
 		public BrushTurret.SavedGun BrushTurret { get; set; }
 		public HalfLife.PlacedCharge.SavedMine Mine { get; set; }
+		public OpposingForce.NuclearBombConsole.SavedState NuclearConsole { get; set; }
 	}
 
 	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script );
@@ -126,6 +127,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				entry.Mine = mine.CaptureMine( player );
 			switch ( entity )
 			{
+				case OpposingForce.NuclearBombConsole console: entry.NuclearConsole = console.Capture(); break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
 				case Monster actor when actor.Npc.IsValid():
 					entry.Health = actor.Npc.Health;
@@ -182,6 +184,10 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			}
 			switch ( entity )
 			{
+				case OpposingForce.NuclearBombConsole console when entry.NuclearConsole is { } state:
+					console.WorldTransform = entry.Transform;
+					console.Restore( state );
+					break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
 					actor.Npc.Health = entry.Health.Value;
