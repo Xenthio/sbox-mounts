@@ -21,7 +21,6 @@ internal sealed class SuitItemLoader( string className, string title, string mod
 			var item = root.GetComponent<SuitItem>( true );
 			item.ArmourCharge = armourCharge;
 			item.SoundMount = Host.Ident;
-			root.NetworkMode = NetworkMode.Object;
 			root.Enabled = true;
 		}
 		return _prefab = builder.Create();
@@ -29,7 +28,7 @@ internal sealed class SuitItemLoader( string className, string title, string mod
 
 	internal static GameObject Create( string title, string className, Model model, bool studio = false )
 	{
-		var root = new GameObject( false, title );
+		var root = new GameObject( false, title ) { NetworkMode = NetworkMode.Object };
 		ModelRenderer renderer;
 		if ( studio )
 		{
