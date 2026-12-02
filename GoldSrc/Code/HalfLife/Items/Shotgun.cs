@@ -94,7 +94,7 @@ public sealed class Shotgun : BulletWeapon
 	protected override void OnReloadInserted()
 	{
 		base.OnReloadInserted();
-		if ( Clip1 < ClipMaxSize && Ammo1 > 0 ) InsertShell();
+		if ( Clip1 < ReloadFillTarget && Ammo1 > 0 ) InsertShell();
 	}
 
 	void InsertShell()

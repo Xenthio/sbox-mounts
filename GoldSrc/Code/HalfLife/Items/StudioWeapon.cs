@@ -38,6 +38,11 @@ internal sealed class WeaponPickupAttribute( string model, string ammo, int limi
 	internal string PrefabPath => $"entities/items/{EntityName ?? $"weapon_{ClassName ?? model}"}.prefab";
 }
 
+internal interface IStudioReloadCapacity
+{
+	int ModifyReloadCapacity( StudioWeapon weapon, int capacity );
+}
+
 [Hide]
 public abstract partial class StudioWeapon : BaseCombatWeapon
 {
@@ -92,6 +97,16 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 	}
 
 	internal abstract void Configure();
+	protected override int ReloadFillTarget
+	{
+		get
+		{
+			var capacity = base.ReloadFillTarget;
+			if ( capacity <= 1 || !Owner.IsValid() ) return capacity;
+			return Owner.Components.Get<IStudioReloadCapacity>()?.ModifyReloadCapacity( this, capacity ) ?? capacity;
+		}
+	}
+
 	protected override bool WantsReload() => base.WantsReload() ||
 		(AutoReload && UsesPrimaryClip && Clip1 == 0 && NextPrimaryFire <= 0 &&
 		!Input.Down( "attack1" ) && !Input.Down( "attack2" ));
