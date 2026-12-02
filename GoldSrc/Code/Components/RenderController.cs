@@ -52,5 +52,6 @@ public sealed class RenderController : MapEntity
 		}
 	}
 
+	public override void TurnOn( GameObject activator = null ) => Trigger( activator );
 	public override void TurnOff( GameObject activator = null ) => Trigger( activator );
 }

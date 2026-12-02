@@ -18,5 +18,6 @@ public sealed class TargetChanger : MapEntity
 		entity.ChangeTarget( NewTarget );
 	}
 
+	public override void TurnOn( GameObject activator = null ) => Trigger( activator );
 	public override void TurnOff( GameObject activator = null ) => Trigger( activator );
 }
