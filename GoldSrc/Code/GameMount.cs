@@ -16,6 +16,7 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual bool SupportsMountedGuns => false;
 	internal virtual string ResolveMountedGunClass( string name ) => name;
 	internal virtual void ConfigureMountedGun( Maps.BrushTurret gun, Bsp.Entity entity ) { }
+	internal virtual string NpcFallbackMount => null;
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,
@@ -92,7 +93,8 @@ public abstract partial class GameMount : BaseGameMount
 
 		wads.Clear();
 		_sprites.Clear();
-		var registry = this is HalfLifeMount ? new NpcRegistry() : null;
+		var registry = new NpcRegistry( Ident, NpcFallbackMount );
+		if ( !registry.HasEntries ) registry = null;
 		var weapons = Game.TypeLibrary.GetTypes<StudioWeapon>()
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
 			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
@@ -157,7 +159,7 @@ public abstract partial class GameMount : BaseGameMount
 					var animated = npc is not null || viewModels.Contains( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
-					if ( registry is not null && dir == "valve" ) originalModels[modelPath] = path;
+					if ( this is HalfLifeMount && dir == "valve" ) originalModels[modelPath] = path;
 				}
 				else if ( ext == ".wav" )
 				{
