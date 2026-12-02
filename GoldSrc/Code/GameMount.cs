@@ -18,6 +18,7 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual string WeaponDefinitionMount => Ident;
 	internal virtual string ResolveMountedGunClass( string name ) => name;
 	internal virtual void ConfigureMountedGun( Maps.BrushTurret gun, Bsp.Entity entity ) { }
+	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,
