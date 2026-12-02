@@ -77,7 +77,7 @@ partial class MapBuilder
 			return;
 		}
 
-		var mountedGun = className == "func_tank" && Host is HalfLifeMount;
+		var mountedGun = Host is HalfLifeMount && className is "func_tank" or "func_tankmortar";
 		var rotating = mountedGun || className is "func_door_rotating" or "func_rot_button" or "func_rotating"
 			or "func_pendulum" or "func_platrot" or "momentary_rot_button" or "func_trackchange" or "func_trackautochange";
 		var center = rotating || className is "func_tracktrain" or "func_train" ? Vector3.Zero : (bspModel.Mins + bspModel.Maxs) * 0.5f;
@@ -132,7 +132,7 @@ partial class MapBuilder
 
 		switch ( className )
 		{
-			case "func_tank" when mountedGun:
+			case "func_tank" or "func_tankmortar" when mountedGun:
 				AddMountedGun( go, entity );
 				break;
 

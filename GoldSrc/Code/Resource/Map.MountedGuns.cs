@@ -4,6 +4,8 @@ namespace GoldSrc.Maps;
 
 partial class MapBuilder
 {
+	private ExplosionEffect _mortarExplosion;
+
 	private void AddTurretControls( Entity entity, Vector3 mins, Vector3 maxs )
 	{
 		var go = new GameObject( true, EntityName( entity ) ) { IsStatic = true, WorldPosition = entity.Origin, NetworkMode = NetworkMode.Object };
@@ -47,8 +49,22 @@ partial class MapBuilder
 		if ( entity.GetString( "spritesmoke" ) is { Length: > 0 } smoke ) gun.Smoke = LoadEffectSprite( smoke );
 		gun.SmokeTint = new Color( entity.RenderColor.x / 255f, entity.RenderColor.y / 255f, entity.RenderColor.z / 255f );
 		gun.RotationSound = BuildSoundEvent( entity.GetString( "rotatesound" ) );
+		if ( entity.ClassName == "func_tankmortar" )
+		{
+			gun.MortarMagnitude = entity.GetInt( "iMagnitude" );
+			gun.MortarExplosion = PrepareMortarExplosion();
+		}
 
 		RegisterTarget( entity, gun );
 		WireTrigger( entity, gun );
+	}
+
+	private ExplosionEffect PrepareMortarExplosion()
+	{
+		if ( _mortarExplosion.IsValid() ) return _mortarExplosion;
+		_mortarExplosion = _mapState.GameObject.AddComponent<ExplosionEffect>( false );
+		_mortarExplosion.Map = _mapState;
+		ConfigureExplosion( _mortarExplosion );
+		return _mortarExplosion;
 	}
 }

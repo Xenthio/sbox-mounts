@@ -23,6 +23,27 @@ public sealed class ExplosionEffect : MapEntity
 	private TimeUntil _smokeAt;
 	private bool _pendingSmoke;
 
+	internal void DetonateAt( Vector3 position, int magnitude )
+	{
+		var go = new GameObject( false, "GoldSrc mortar explosion" );
+		go.NetworkMode = NetworkMode.Never;
+		go.Flags |= GameObjectFlags.NotSaved;
+		if ( Map.IsValid() ) go.Parent = Map.GameObject;
+		go.WorldPosition = position;
+		var explosion = go.AddComponent<ExplosionEffect>();
+		explosion.Map = Map;
+		explosion.Magnitude = magnitude;
+		explosion.NoDamage = !Networking.IsHost;
+		explosion.Fireball = Fireball;
+		explosion.Smoke = Smoke;
+		explosion.ExplosionSounds = ExplosionSounds;
+		explosion.Scorches = Scorches;
+		explosion.Environment = Environment;
+		explosion.Surfaces = Surfaces;
+		go.Enabled = true;
+		explosion.Trigger();
+	}
+
 	public override void Trigger( GameObject activator = null )
 	{
 		if ( !CanTrigger ) return;

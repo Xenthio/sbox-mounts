@@ -25,6 +25,8 @@ public sealed partial class BrushTurret : MapEntity
 	[Property] public int Bullet { get; set; }
 	[Property] public int BulletDamage { get; set; }
 	[Property] public int Spread { get; set; }
+	[Property] public ExplosionEffect MortarExplosion { get; set; }
+	[Property] public int MortarMagnitude { get; set; }
 	[Property] public EffectSprite Flash { get; set; }
 	[Property] public EffectSprite Smoke { get; set; }
 	[Property] public float SpriteScale { get; set; }
@@ -184,14 +186,37 @@ public sealed partial class BrushTurret : MapEntity
 	private void FireBurst( int count, GameObject attacker )
 	{
 		var muzzle = Muzzle;
-		for ( var i = 0; i < count; i++ )
-			if ( Bullet is >= 1 and <= 3 ) ShootBullet( muzzle, attacker );
-		Flash?.Spawn( Map, muzzle, SpriteScale, 60, 5, Color.White );
-		Smoke?.Spawn( Map, muzzle, SpriteScale, Game.Random.Float( 15, 20 ), 4, SmokeTint, Vector3.Up * Game.Random.Float( 40, 80 ) );
+		if ( MortarExplosion.IsValid() )
+		{
+			var trace = TraceShot( muzzle );
+			// Leave the blast seed on the open side of the impact plane.
+			var position = trace.Hit ? trace.EndPosition + trace.Normal * (1f / 32f) : trace.EndPosition;
+			DetonateMortar( position );
+		}
+		else if ( Bullet is >= 1 and <= 3 )
+			for ( var i = 0; i < count; i++ ) ShootBullet( muzzle, attacker );
+		ShowMuzzleEffects( muzzle );
 		Fire( OnTrigger, GameObject );
 	}
 
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void DetonateMortar( Vector3 position ) => MortarExplosion?.DetonateAt( position, MortarMagnitude );
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void ShowMuzzleEffects( Vector3 muzzle )
+	{
+		Flash?.Spawn( Map, muzzle, SpriteScale, 60, 5, Color.White );
+		Smoke?.Spawn( Map, muzzle, SpriteScale, Game.Random.Float( 15, 20 ), 4, SmokeTint, Vector3.Up * Game.Random.Float( 40, 80 ) );
+	}
+
 	private void ShootBullet( Vector3 muzzle, GameObject attacker )
+	{
+		var trace = TraceShot( muzzle );
+		BulletEffects.Tracer( muzzle, trace.EndPosition );
+		BulletEffects.ApplyHit( trace, attacker, GameObject, muzzle, BulletDamage == 0 ? DefaultDamage() : BulletDamage );
+	}
+
+	private SceneTraceResult TraceShot( Vector3 muzzle )
 	{
 		var spread = Spread >= 0 && Spread < Spreads.Length ? Spreads[Spread] : 0;
 		float x, y;
@@ -202,9 +227,7 @@ public sealed partial class BrushTurret : MapEntity
 		} while ( x * x + y * y > 1 );
 
 		var direction = WorldRotation.Forward + spread * (WorldRotation.Right * x + WorldRotation.Up * y);
-		var trace = Trace( muzzle, muzzle + direction * 4096 );
-		BulletEffects.Tracer( muzzle, trace.EndPosition );
-		BulletEffects.ApplyHit( trace, attacker, GameObject, muzzle, BulletDamage == 0 ? DefaultDamage() : BulletDamage );
+		return Trace( muzzle, muzzle + direction * 4096 );
 	}
 
 	private float DefaultDamage() => (Bullet, SuitItem.Skill) switch
