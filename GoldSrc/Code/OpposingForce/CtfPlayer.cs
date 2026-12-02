@@ -4,7 +4,7 @@ using GoldSrc.Maps;
 namespace GoldSrc.OpposingForce;
 
 [Hide]
-public sealed class CtfPlayer : Component
+public sealed class CtfPlayer : Component, PlayerController.IEvents
 {
 	[Sync( SyncFlags.FromHost )] private int TeamNumber { get; set; }
 	[Sync( SyncFlags.FromHost )] public int ObjectivePoints { get; private set; }
@@ -13,6 +13,37 @@ public sealed class CtfPlayer : Component
 	private bool _drainHealth;
 	private bool _drainArmour;
 	private TimeUntil _nextCharge;
+	private TimeUntil _duckWindow;
+	private TimeUntil _nextJumpSound;
+
+	private bool HasJumpPack => Powerup is { IsValid: true, Kind: CtfPowerupKind.JumpPack } && Powerup.Carrier == GameObject;
+
+	void PlayerController.IEvents.PreInput()
+	{
+		if ( IsProxy || !HasJumpPack )
+		{
+			_duckWindow = 0;
+			return;
+		}
+		var player = GetComponent<PlayerController>();
+		if ( Input.Pressed( player.DuckButton ) ) _duckWindow = 1;
+	}
+
+	void PlayerController.IEvents.OnJumped()
+	{
+		if ( IsProxy || !HasJumpPack ) return;
+		var player = GetComponent<PlayerController>();
+		if ( player.IsSwimming || player.IsClimbing || !LongJumpModule.TryLaunch( player, _duckWindow ) ) return;
+		PlayJumpPackSound();
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	private void PlayJumpPackSound()
+	{
+		if ( !HasJumpPack || _nextJumpSound > 0 ) return;
+		_nextJumpSound = 0.25f;
+		Powerup.Map.SourceMount?.NpcAudio.Emit( "ctf/pow_big_jump.wav", WorldPosition );
+	}
 
 	internal void AddPoints( int amount ) => ObjectivePoints += amount;
 
