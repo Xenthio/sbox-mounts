@@ -26,6 +26,12 @@ public sealed class CtfMatch : MapEntity
 	private readonly Dictionary<CtfTeam, CtfSpawn> _lastSpawn = [];
 	private TimeUntil _nextRosterCheck;
 
+	protected override void OnUpdate()
+	{
+		if ( Application.IsDedicatedServer || !Map.IsValid() || Scene.Camera is not { IsValid: true } camera ) return;
+		CtfHudIcon.DrawVisible( camera, Map.Entities.OfType<CtfHudIcon>() );
+	}
+
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || !Map.IsValid() || _nextRosterCheck > 0 ) return;

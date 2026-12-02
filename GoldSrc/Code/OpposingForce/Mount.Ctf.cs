@@ -27,6 +27,18 @@ public partial class OpposingForceMount
 				powerup.Team = ReadCtfTeam( entity );
 				return powerup;
 
+			case "ctf_hudicon":
+				go.NetworkMode = NetworkMode.Object;
+				var icon = go.AddComponent<CtfHudIcon>();
+				icon.Slot = entity.GetInt( "icon_index" );
+				icon.Source = new Rect( entity.GetInt( "icon_left" ), entity.GetInt( "icon_top" ),
+					entity.GetInt( "icon_width" ), entity.GetInt( "icon_height" ) );
+				var rgb = entity.RenderColor / 255f;
+				icon.Tint = new Color( rgb.x, rgb.y, rgb.z );
+				if ( FindMountPath( $"sprites/{entity.GetString( "icon_name" )}.spr" ) is { } atlas )
+					icon.Atlas = $"mount://{Ident}/{atlas}/frame0.vtex";
+				return icon;
+
 			case "item_ctfflag":
 			case "item_ctfbase":
 				return CreateFlagObjective( go, entity );

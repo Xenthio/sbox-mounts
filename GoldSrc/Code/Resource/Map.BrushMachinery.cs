@@ -19,7 +19,13 @@ partial class MapBuilder
 		{
 			var control = OpposingForceMount.CreateCtfControl( go, entity );
 			RegisterTarget( entity, control );
-			WireTrigger( entity, control, entity.GetInt( "triggerstate" ) == 2 ? UseType.On : UseType.Off, delayed: false );
+			var use = entity.GetInt( "triggerstate" ) switch
+			{
+				0 => UseType.Off,
+				2 => UseType.Toggle,
+				_ => UseType.On
+			};
+			WireTrigger( entity, control, use, delayed: false );
 			return true;
 		}
 		if ( xenReturn )
