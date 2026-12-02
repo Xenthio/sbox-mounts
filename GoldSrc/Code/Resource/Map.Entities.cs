@@ -133,7 +133,7 @@ partial class MapBuilder
 
 		var handled = isMonster || className is "path_track" or "path_corner" or "multi_manager"
 			or "player_loadsaved" or "env_fade" or "speaker" or "monstermaker" or "env_shake" or "scripted_sentence" or "ambient_generic" or "env_message" or "trigger_auto" or "trigger_relay"
-			or "scripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
+			or "scripted_sequence" or "aiscripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
 			or "info_landmark" or "trigger_changetarget" or "info_target" or "info_teleport_destination"
 			or "game_counter" or "game_counter_set" or "env_render";
 
@@ -347,6 +347,7 @@ partial class MapBuilder
 				return;
 
 			case "scripted_sequence":
+			case "aiscripted_sequence":
 				SpawnScriptedSequence( go, entity );
 				return;
 

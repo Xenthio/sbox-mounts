@@ -6,6 +6,17 @@ namespace GoldSrc.HalfLife;
 public partial class Npc
 {
 	[Property, Sync( SyncFlags.FromHost )] public string ScriptedIdle { get; set; }
+	[Property, Sync( SyncFlags.FromHost ), Change( nameof( OnScriptedCorpseChanged ) )]
+	public bool ScriptedCorpse { get; private set; }
+
+	private void OnScriptedCorpseChanged( bool previous, bool current )
+	{
+		if ( !current ) return;
+		GameObject.Tags.Remove( "npc" );
+		foreach ( var collider in GameObject.GetComponentsInChildren<Collider>() ) collider.Enabled = false;
+		if ( Renderer?.GetComponent<ModelHitboxes>() is { } hitboxes ) hitboxes.Enabled = false;
+		if ( GetComponent<Rigidbody>() is { } body ) body.Enabled = false;
+	}
 
 	// A map mark can be on furniture or outside the walkable mesh. Only a movement
 	// command should hand the actor's transform to the navigation simulation.
@@ -29,6 +40,7 @@ public partial class Npc
 	internal sealed class SavedScript
 	{
 		public string Idle { get; set; }
+		public bool Corpse { get; set; }
 		public int Sequence { get; set; } = -1;
 		public int Activator { get; set; } = -1;
 		public bool PlayerActivated { get; set; }
@@ -40,6 +52,7 @@ public partial class Npc
 	internal SavedScript CaptureScript() => _resume ?? new()
 	{
 		Idle = ScriptedIdle,
+		Corpse = ScriptedCorpse,
 		Sequence = _script.IsValid() ? _script.EntityIndex : -1,
 		Activator = _scriptActivator.IsValid() ? _scriptActivator.GetComponentInParent<MapEntity>()?.EntityIndex ?? -1 : -1,
 		PlayerActivated = _scriptActivator.IsValid() && _scriptActivator.GetComponentInParent<PlayerController>().IsValid(),
@@ -51,6 +64,7 @@ public partial class Npc
 	internal void RestoreScript( SavedScript saved, MapState map, PlayerController player )
 	{
 		ScriptedIdle = saved.Idle;
+		ScriptedCorpse = saved.Corpse;
 		if ( saved.Sequence < 0 ) return;
 		var script = map.Entities.OfType<ScriptedSequence>().FirstOrDefault( x => x.IsValid() && x.EntityIndex == saved.Sequence );
 		if ( !script.IsValid() ) return;
@@ -61,7 +75,7 @@ public partial class Npc
 
 	internal void StartScript( ScriptedSequence script, GameObject activator, SavedScript resume = null )
 	{
-		if ( !Networking.IsHost || Health <= 0 ) return;
+		if ( !Networking.IsHost || Health <= 0 || ScriptedCorpse ) return;
 		Movement?.Stop();
 		InterruptAction();
 		_script = script;
@@ -130,7 +144,9 @@ public partial class Npc
 		var activator = _scriptActivator;
 		_script = null;
 		_scriptActivator = null;
-		ScriptedIdle = null;
+		var ending = script.LeaveCorpse ? Find( script.PlaySequence ) : null;
+		ScriptedCorpse = ending?.Events.Any( e => e.Index == 1000 ) == true;
+		ScriptedIdle = ScriptedCorpse ? ending.Name : null;
 		script.Finish( activator );
 	}
 

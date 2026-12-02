@@ -216,6 +216,7 @@ partial class MapBuilder
 		script.MoveTo = entity.GetInt( "m_fMoveTo" );
 		script.ActorName = entity.GetString( "m_iszEntity" );
 		script.PlaySequence = entity.GetString( "m_iszPlay" );
+		script.LeaveCorpse = (entity.SpawnFlags & 8) != 0;
 
 		RegisterTarget( entity, script );
 		WireTrigger( entity, script );

@@ -17,10 +17,25 @@ public sealed class ScriptedSequence : MapEntity
 
 	/// <summary>"m_iszPlay" - what the monster does once the script is triggered.</summary>
 	[Property] public string PlaySequence { get; set; }
+	[Property, Hide] public bool LeaveCorpse { get; set; }
+
+	private TimeUntil? _autoStart;
+
+	protected override void OnStart()
+	{
+		if ( Networking.IsHost && string.IsNullOrEmpty( TargetName ) && !string.IsNullOrEmpty( PlaySequence ) )
+			_autoStart = 1;
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( _autoStart is { } remaining && remaining <= 0 ) Trigger();
+	}
 
 	public override void Trigger( GameObject activator = null )
 	{
-		if ( !CanTrigger ) return;
+		if ( !CanTrigger || !Networking.IsHost ) return;
+		_autoStart = null;
 		if ( !Actor.IsValid() ) Actor = Map.FindAll( ActorName ).OfType<Monster>().FirstOrDefault();
 		if ( !Actor.IsValid() ) return;
 		if ( Actor.Npc.IsValid() )

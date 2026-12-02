@@ -314,7 +314,7 @@ public partial class Npc : BaseNpc
 		var rate = loop ? MovementPlaybackRate( sequence, speed ) : 1f;
 		var nextTime = _clipTime + Time.Delta * rate;
 		if ( ScriptedIdle is null && loop && !changed && Networking.IsHost && nextTime >= sequence.Duration ) FinishMovementCycle();
-		_clipTime = loop
+		_clipTime = ScriptedCorpse ? sequence.Duration : loop
 			? changed ? 0f : nextTime % sequence.Duration
 			: Math.Clamp( captured is null ? ActionTime : captureTime, 0, sequence.Duration );
 
@@ -346,7 +346,8 @@ public partial class Npc : BaseNpc
 			_sequenceEvents.Reset( sequence, _clipTime, _clipTime <= 0.1f );
 		}
 		parameters.Set( sequence.TimeParameter, !loop && captured is null && ActionReversed ? 1 - _clipTime / sequence.Duration : _clipTime / sequence.Duration );
-		_sequenceEvents.Update( _audio, Renderer, _clipTime, loop, this, !loop && captured is null && ActionReversed, IsOnGround );
+		if ( !ScriptedCorpse )
+			_sequenceEvents.Update( _audio, Renderer, _clipTime, loop, this, !loop && captured is null && ActionReversed, IsOnGround );
 	}
 
 	internal virtual void PainSound() => Speak( Sounds.Pain );
