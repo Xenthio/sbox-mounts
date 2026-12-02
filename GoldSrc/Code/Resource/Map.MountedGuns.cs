@@ -56,6 +56,17 @@ partial class MapBuilder
 		}
 		if ( entity.ClassName == "func_tankrocket" && Host.FindMountPath( "models/rpgrocket.mdl" ) is { } rocket )
 			gun.RocketModel = $"mount://{Host.Ident}/{rocket}.vmdl";
+		if ( entity.ClassName == "func_tanklaser" )
+		{
+			gun.UsesLaser = true;
+			_wiring.Add( () =>
+			{
+				var name = entity.GetString( "laserentity" );
+				gun.LaserBeam = _mapState.FindAll( name ).OfType<BeamEffect>().FirstOrDefault( beam => beam.Laser );
+				if ( gun.LaserBeam.IsValid() ) gun.LaserBeam.StartOn = false;
+				else Log.Trace( $"{FilePath}: {EntityName( entity )} has no env_laser named '{name}'." );
+			} );
+		}
 
 		RegisterTarget( entity, gun );
 		WireTrigger( entity, gun );

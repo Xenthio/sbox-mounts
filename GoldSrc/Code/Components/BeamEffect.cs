@@ -42,6 +42,8 @@ public sealed class BeamEffect : MapEntity
 	private TimeUntil _nextThink;
 	private float _damageTime;
 	private bool _initialized;
+	private bool _pulse;
+	private TimeUntil _pulseEnds;
 	private bool ServerSide => Life == 0 && !Ring;
 
 	protected override void OnStart() => Initialize();
@@ -107,6 +109,25 @@ public sealed class BeamEffect : MapEntity
 	public override void TurnOn( GameObject activator = null ) => ApplyUse( UseType.On );
 	public override void TurnOff( GameObject activator = null ) => ApplyUse( UseType.Off );
 
+	internal void DamagePulse( SceneTraceResult trace )
+	{
+		if ( Laser && CanTrigger && Networking.IsHost ) ApplyDamage( trace, Damage );
+	}
+
+	internal void ShowPulse( Vector3 start, Vector3 end, float seconds )
+	{
+		if ( !Laser || !CanTrigger ) return;
+		Initialize();
+		WorldPosition = start;
+		IsOn = true;
+		_thinking = false;
+		_pulse = true;
+		_pulseEnds = seconds;
+		SetLaserEndpoints( start, end );
+		Sparks( start, end );
+		UpdateVisibility();
+	}
+
 	private void ApplyUse( UseType type )
 	{
 		if ( !CanTrigger || string.IsNullOrEmpty( TargetName ) || InputsConsumed ) return;
@@ -119,6 +140,7 @@ public sealed class BeamEffect : MapEntity
 			return;
 		}
 		IsOn = !IsOn;
+		_pulse = false;
 		_thinking = IsOn && (Laser || Damage > 0);
 		if ( IsOn )
 		{
@@ -152,6 +174,12 @@ public sealed class BeamEffect : MapEntity
 
 	protected override void OnUpdate()
 	{
+		if ( _pulse && _pulseEnds <= 0 )
+		{
+			_pulse = false;
+			IsOn = false;
+			UpdateVisibility();
+		}
 		UpdateRenderer();
 		if ( !_thinking || _nextThink > 0 ) return;
 		if ( Laser )
@@ -159,10 +187,7 @@ public sealed class BeamEffect : MapEntity
 			var target = RandomTarget( EndTarget );
 			if ( target.IsValid() ) FirePosition = target.WorldPosition;
 			var trace = Scene.Trace.Ray( WorldPosition, FirePosition ).UseHitboxes().Run();
-			PersistentVisual.StartPosition = WorldPosition;
-			PersistentVisual.EndPosition = trace.EndPosition;
-			PersistentVisual.Refresh();
-			if ( _endSprite.IsValid() ) _endSprite.WorldPosition = trace.EndPosition;
+			SetLaserEndpoints( WorldPosition, trace.EndPosition );
 			ApplyDamage( trace, Damage * (Time.Now - _damageTime) );
 			if ( !CanTrigger ) return;
 			Sparks( WorldPosition, trace.EndPosition );
@@ -184,6 +209,14 @@ public sealed class BeamEffect : MapEntity
 		IsOn = true;
 		StrikeCount++;
 		Strike();
+	}
+
+	private void SetLaserEndpoints( Vector3 start, Vector3 end )
+	{
+		PersistentVisual.StartPosition = start;
+		PersistentVisual.EndPosition = end;
+		PersistentVisual.Refresh();
+		if ( _endSprite.IsValid() ) _endSprite.WorldPosition = end;
 	}
 
 	private void Strike()

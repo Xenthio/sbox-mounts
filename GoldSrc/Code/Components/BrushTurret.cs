@@ -28,6 +28,8 @@ public sealed partial class BrushTurret : MapEntity
 	[Property] public ExplosionEffect MortarExplosion { get; set; }
 	[Property] public int MortarMagnitude { get; set; }
 	[Property] public string RocketModel { get; set; }
+	[Property] public bool UsesLaser { get; set; }
+	[Property] public BeamEffect LaserBeam { get; set; }
 	[Property] public EffectSprite Flash { get; set; }
 	[Property] public EffectSprite Smoke { get; set; }
 	[Property] public float SpriteScale { get; set; }
@@ -48,6 +50,11 @@ public sealed partial class BrushTurret : MapEntity
 
 	protected override void OnStart()
 	{
+		if ( Networking.IsHost && UsesLaser && !LaserBeam.IsValid() )
+		{
+			Kill();
+			return;
+		}
 		_on = StartOn;
 		_nextThink = 1;
 		_lastTarget = Muzzle;
@@ -199,8 +206,20 @@ public sealed partial class BrushTurret : MapEntity
 			for ( var i = 0; i < count; i++ )
 				NpcProjectile.Fire<PlayerRocket>( GameObject, RocketModel, 100, null, muzzle, WorldRotation.Forward, 250, ParentRocket );
 		}
+		else if ( LaserBeam.IsValid() )
+		{
+			var end = muzzle;
+			for ( var i = 0; i < count && LaserBeam.IsValid() && CanTrigger; i++ )
+			{
+				var trace = TraceShot( muzzle );
+				end = trace.EndPosition;
+				LaserBeam.DamagePulse( trace );
+			}
+			if ( CanTrigger && LaserBeam.IsValid() ) ShowLaserPulse( muzzle, end );
+		}
 		else if ( Bullet is >= 1 and <= 3 )
 			for ( var i = 0; i < count; i++ ) ShootBullet( muzzle, attacker );
+		if ( !CanTrigger ) return;
 		ShowMuzzleEffects( muzzle );
 		Fire( OnTrigger, GameObject );
 	}
@@ -212,6 +231,10 @@ public sealed partial class BrushTurret : MapEntity
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	private void DetonateMortar( Vector3 position ) => MortarExplosion?.DetonateAt( position, MortarMagnitude );
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void ShowLaserPulse( Vector3 start, Vector3 end )
+		=> LaserBeam?.ShowPulse( start, end, PlayerControlled ? 0.05f : 0.1f );
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	private void ShowMuzzleEffects( Vector3 muzzle )
