@@ -42,9 +42,11 @@ public sealed class GrappleTongue : NpcProjectile
 	};
 
 	[Property] public BarnacleGrapple Weapon { get; set; }
-	[Sync( SyncFlags.FromHost )] private GameObject Anchor { get; set; }
-	[Sync( SyncFlags.FromHost )] private Vector3 Offset { get; set; }
-	[Sync( SyncFlags.FromHost )] private TargetSize Size { get; set; }
+	[Sync( SyncFlags.FromHost )] public bool PullsPlayer { get; private set; }
+
+	private GameObject Anchor { get; set; }
+	private Vector3 Offset { get; set; }
+	private TargetSize Size { get; set; }
 
 	private Vector3 _origin;
 	private TimeUntil _nextBite;
@@ -58,8 +60,6 @@ public sealed class GrappleTongue : NpcProjectile
 			tongue.Weapon = weapon;
 			tongue._origin = origin;
 		} );
-
-	private bool PullsPlayer => Size >= TargetSize.Medium;
 
 	internal override void Guide()
 	{
@@ -97,14 +97,22 @@ public sealed class GrappleTongue : NpcProjectile
 		WorldPosition = hit.EndPosition;
 		Velocity = Vector3.Zero;
 		_nextBite = 0.5f;
+		PullsPlayer = Size >= TargetSize.Medium;
 		Weapon?.Latch( PullsPlayer );
 	}
 
 	protected override void OnFixedUpdate()
 	{
+		if ( !Networking.IsHost )
+		{
+			if ( PullsPlayer && Weapon.IsValid() && Weapon.Owner.IsValid() )
+				Pull( Weapon.Owner, WorldPosition );
+			return;
+		}
+
 		if ( Size == TargetSize.None )
 		{
-			if ( Networking.IsHost && (!Weapon.IsValid() || WorldPosition.DistanceSquared( _origin ) > Reach * Reach || Age > 3) )
+			if ( !Weapon.IsValid() || WorldPosition.DistanceSquared( _origin ) > Reach * Reach || Age > 3 )
 			{
 				if ( Weapon.IsValid() ) Weapon.StopPull( true );
 				else GameObject.Destroy();
@@ -116,28 +124,22 @@ public sealed class GrappleTongue : NpcProjectile
 
 		if ( !Anchor.IsValid() || !Weapon.IsValid() || !Weapon.Owner.IsValid() )
 		{
-			if ( Networking.IsHost )
-			{
-				if ( Weapon.IsValid() ) Weapon.StopPull( true );
-				else GameObject.Destroy();
-			}
+			if ( Weapon.IsValid() ) Weapon.StopPull( true );
+			else GameObject.Destroy();
 			return;
 		}
 
 		var owner = Weapon.Owner;
 		var endpoint = Anchor.WorldTransform.PointToWorld( Offset );
-		if ( Networking.IsHost )
+		WorldPosition = endpoint;
+		if ( Size == TargetSize.Small && Anchor.GetComponent<BaseNpc>() is { } npc )
 		{
-			WorldPosition = endpoint;
-			if ( Size == TargetSize.Small && Anchor.GetComponent<BaseNpc>() is { } npc )
-			{
-				var body = npc.GetComponent<Rigidbody>();
-				if ( body.IsValid() ) npc.Launch( PullVelocity( body.Velocity, owner.WorldPosition - endpoint ) );
-			}
-			Bite( owner, endpoint );
+			var body = npc.GetComponent<Rigidbody>();
+			if ( body.IsValid() ) npc.Launch( PullVelocity( body.Velocity, owner.WorldPosition - endpoint ) );
 		}
+		Bite( owner, endpoint );
 
-		if ( PullsPlayer ) Pull( owner, endpoint - owner.WorldPosition - Vector3.Up * (owner.BodyHeight * 0.5f) );
+		if ( PullsPlayer ) Pull( owner, endpoint );
 	}
 
 	private static Vector3 PullVelocity( Vector3 velocity, Vector3 displacement )
@@ -146,7 +148,7 @@ public sealed class GrappleTongue : NpcProjectile
 		return next.LengthSquared <= PullLimit * PullLimit ? next : next.Normal * PullLimit;
 	}
 
-	private void Pull( PlayerController player, Vector3 displacement )
+	private void Pull( PlayerController player, Vector3 endpoint )
 	{
 		if ( player.IsProxy || !player.Body.IsValid() ) return;
 		var body = player.Body;
@@ -157,6 +159,7 @@ public sealed class GrappleTongue : NpcProjectile
 		}
 		player.PreventGrounding( 0.08f );
 		body.GravityScale = 0;
+		var displacement = endpoint - player.WorldPosition - Vector3.Up * (player.BodyHeight * 0.5f);
 		body.Velocity = PullVelocity( body.Velocity, displacement );
 	}
 
