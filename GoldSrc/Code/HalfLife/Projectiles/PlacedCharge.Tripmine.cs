@@ -7,7 +7,9 @@ public sealed partial class PlacedCharge
 	float _mineHealth = 1;
 	bool _disarmed;
 
-	[Sync( SyncFlags.FromHost )] float BeamFraction { get; set; } = -1;
+	[Property, Hide] public float MineArmTime { get; set; } = 2.5f;
+	[Property, Hide] public bool FindMineSupport { get; set; }
+	[Sync( SyncFlags.FromHost ), Change( nameof( BeamChanged ) )] public float BeamFraction { get; private set; } = -1;
 	bool Armed => BeamFraction >= 0;
 	LineRenderer _beam;
 	GameObject _support;
@@ -19,22 +21,43 @@ public sealed partial class PlacedCharge
 		var go = new GameObject( false, "Laser tripmine" );
 		go.WorldPosition = hit.EndPosition + hit.Normal * 8;
 		go.WorldRotation = Rotation.LookAt( hit.Normal );
-		var renderer = go.AddComponent<SkinnedModelRenderer>();
-		renderer.Model = Model.Load( "mount://hl1/valve/models/v_tripmine.mdl.vmdl" );
-		PoseMine( renderer, "world" );
-		var collider = go.AddComponent<BoxCollider>();
-		collider.Scale = Vector3.One * 16;
-		collider.IsTrigger = true;
-		var charge = go.AddComponent<PlacedCharge>();
+		var charge = ConfigureMine( go, MineModel );
 		charge.Thrower = player.GameObject;
-		charge.IsMine = true;
-		charge._arm = 2.5f;
 		charge._support = hit.GameObject;
 		if ( charge._support.IsValid() ) charge._supportPose = charge._support.WorldTransform;
 		go.Enabled = true;
 		go.NetworkSpawn( true, null );
 		charge.PlayMineSound( false );
 	}
+
+	internal const string MineModel = "mount://hl1/valve/models/v_tripmine.mdl.vmdl";
+
+	internal static PlacedCharge ConfigureMine( GameObject go, string modelPath )
+	{
+		var renderer = go.AddComponent<SkinnedModelRenderer>();
+		renderer.Model = Model.Load( modelPath );
+		if ( renderer.Model is { IsError: false } ) PoseMine( renderer, "world" );
+		var collider = go.AddComponent<BoxCollider>();
+		collider.Scale = Vector3.One * 16;
+		collider.IsTrigger = true;
+		var charge = go.AddComponent<PlacedCharge>();
+		charge.IsMine = true;
+		return charge;
+	}
+
+	protected override void OnStart()
+	{
+		if ( !IsMine ) return;
+		_arm = MineArmTime;
+		if ( FindMineSupport ) _nextCheck = 0.2f;
+		BeamChanged( BeamFraction, BeamFraction );
+	}
+
+	void BeamChanged( float before, float after )
+	{
+		if ( GetComponent<BoxCollider>() is { } collider ) collider.IsTrigger = after < 0;
+	}
+
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	void PlayMineSound( bool armed )
@@ -79,6 +102,24 @@ public sealed partial class PlacedCharge
 		}
 		if ( _nextCheck > 0 ) return;
 		_nextCheck = 0.1f;
+		if ( FindMineSupport && _support is null )
+		{
+			var forward = WorldRotation.Forward;
+			var backing = Scene.Trace.Ray( WorldPosition + forward * 8, WorldPosition - forward * 32 )
+				.IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
+			if ( backing.StartedSolid )
+			{
+				_arm = (float)_arm + 0.1f;
+				return;
+			}
+			_support = backing.GameObject;
+			if ( !_support.IsValid() )
+			{
+				GameObject.Destroy();
+				return;
+			}
+			_supportPose = _support.WorldTransform;
+		}
 		if ( _support is not null && (!_support.IsValid() || _support.WorldTransform != _supportPose) )
 		{
 			if ( Armed ) TriggerMine();
@@ -93,7 +134,7 @@ public sealed partial class PlacedCharge
 		}
 		if ( _arm > 0 ) return;
 		var start = WorldPosition;
-		var hit = Scene.Trace.Ray( start, start + WorldRotation.Forward * 2048 ).IgnoreGameObjectHierarchy( GameObject ).Run();
+		var hit = Scene.Trace.Ray( start, start + WorldRotation.Forward * 2048 ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
 		if ( Armed )
 		{
 			if ( System.MathF.Abs( BeamFraction - hit.Fraction ) > 0.001f ) TriggerMine();
@@ -101,7 +142,6 @@ public sealed partial class PlacedCharge
 		}
 
 		BeamFraction = hit.Fraction;
-		GetComponent<BoxCollider>().IsTrigger = false;
 		PlayMineSound( true );
 	}
 

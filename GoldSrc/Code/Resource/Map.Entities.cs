@@ -128,6 +128,11 @@ partial class MapBuilder
 		}
 		if ( SpawnEffectEntity( entity ) ) return;
 		var className = entity.ClassName;
+		if ( className == "monster_tripmine" )
+		{
+			SpawnTripmine( entity );
+			return;
+		}
 		if ( TrySpawnPickup( entity ) || TrySpawnNpc( bsp, entity ) ) return;
 		var isMonster = MonsterModel( entity ) is not null;
 
@@ -355,6 +360,25 @@ partial class MapBuilder
 				return;
 		}
 	}
+
+	private void SpawnTripmine( Entity entity )
+	{
+		const string model = "models/v_tripmine.mdl";
+		var modelPath = Host.FindMountPath( model ) is { } local ? $"mount://{Host.Ident}/{local}.vmdl" : HalfLife.PlacedCharge.MineModel;
+		var go = CreatePoint( entity );
+		// GoldSrc uses its aiming convention for both the backing trace and the beam.
+		var angles = entity.Angles;
+		go.WorldRotation = Rotation.From( new Angles( -angles.pitch, angles.yaw, angles.roll ) );
+		go.NetworkMode = NetworkMode.Object;
+		var mine = HalfLife.PlacedCharge.ConfigureMine( go, modelPath );
+		mine.FindMineSupport = true;
+		mine.MineArmTime = (entity.SpawnFlags & 1) != 0 ? 1 : 2.5f;
+
+		var marker = go.AddComponent<Relay>();
+		marker.TargetName = entity.TargetName;
+		RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+	}
+
 
 	// ScreenFade sends both times as unsigned 4.12 fixed point.
 	private static float FadeTime( float seconds ) => (int)Math.Clamp( seconds * 4096f, 0f, ushort.MaxValue ) / 4096f;
