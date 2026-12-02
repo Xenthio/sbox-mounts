@@ -1,5 +1,6 @@
 using System;
 using GoldSrc.Bsp;
+using GoldSrc.HalfLife;
 using GoldSrc.Maps;
 using GoldSrc.OpposingForce;
 
@@ -35,7 +36,10 @@ public partial class OpposingForceMount
 
 	protected override Task Mount( MountContext context )
 	{
-		base.Mount( context );
+		var mount = base.Mount( context );
+		if ( !IsMounted ) return mount;
+		MountRifleAmmo( context, "5.56mm Belt", "w_saw_clip", MachineGun.AmmoPool, MachineGun.MagazineSize );
+		MountRifleAmmo( context, "7.62mm Magazine", "w_m40a1clip", SniperRifle.AmmoPool, SniperRifle.MagazineSize );
 		foreach ( var sprite in TurretSprites )
 		{
 			if ( FindFile( sprite ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
@@ -52,6 +56,14 @@ public partial class OpposingForceMount
 				context.Add( ResourceType.Model, model, new ModelLoader( model ) );
 		}
 		return IsMounted ? Sandbox.Mounting.Directory.Mount( WeaponDefinitionMount ) : Task.CompletedTask;
+	}
+
+	private void MountRifleAmmo( MountContext context, string title, string model, string pool, int amount )
+	{
+		if ( FindMountPath( $"models/{model}.mdl" ) is not { } path ) return;
+		var loader = new AmmoPickupLoader( title, path, pool, amount );
+		loader.Tags.Add( "item" );
+		context.Add( ResourceType.PrefabFile, $"entities/items/ammo_{pool}.prefab", loader );
 	}
 
 	internal override bool SupportsMountedGuns => true;
