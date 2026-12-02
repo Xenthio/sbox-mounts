@@ -1,0 +1,39 @@
+using GoldSrc.Bsp;
+
+namespace GoldSrc.Maps;
+
+partial class MapBuilder
+{
+	private void AddMountedGun( GameObject go, Entity entity )
+	{
+		var gun = go.AddComponent<BrushTurret>();
+		gun.TargetName = entity.TargetName;
+		gun.Center = entity.Angles;
+		gun.YawRate = entity.GetFloat( "yawrate" );
+		gun.YawRange = entity.GetFloat( "yawrange" );
+		gun.YawTolerance = entity.GetFloat( "yawtolerance" );
+		gun.PitchRate = entity.GetFloat( "pitchrate" );
+		gun.PitchRange = entity.GetFloat( "pitchrange" );
+		gun.PitchTolerance = entity.GetFloat( "pitchtolerance" );
+		gun.Barrel = new( entity.GetFloat( "barrel" ), entity.GetFloat( "barrely" ), entity.GetFloat( "barrelz" ) );
+		gun.FireRate = entity.GetFloat( "firerate" );
+		if ( gun.FireRate <= 0 ) gun.FireRate = 1;
+		gun.Persistence = entity.GetFloat( "persistence" );
+		gun.MinimumRange = entity.GetFloat( "minRange" );
+		gun.MaximumRange = entity.GetFloat( "maxRange" );
+		gun.Bullet = entity.GetInt( "bullet" );
+		gun.BulletDamage = entity.GetInt( "bullet_damage" );
+		gun.Spread = entity.GetInt( "firespread" );
+		gun.StartOn = (entity.SpawnFlags & 1) != 0;
+		gun.RequireBarrelSight = (entity.SpawnFlags & 16) != 0;
+		gun.PlayerControlled = (entity.SpawnFlags & 32) != 0;
+		gun.SpriteScale = entity.GetFloat( "spritescale" );
+		if ( entity.GetString( "spriteflash" ) is { Length: > 0 } flash ) gun.Flash = LoadEffectSprite( flash );
+		if ( entity.GetString( "spritesmoke" ) is { Length: > 0 } smoke ) gun.Smoke = LoadEffectSprite( smoke );
+		gun.SmokeTint = new Color( entity.RenderColor.x / 255f, entity.RenderColor.y / 255f, entity.RenderColor.z / 255f );
+		gun.RotationSound = BuildSoundEvent( entity.GetString( "rotatesound" ) );
+
+		RegisterTarget( entity, gun );
+		WireTrigger( entity, gun );
+	}
+}

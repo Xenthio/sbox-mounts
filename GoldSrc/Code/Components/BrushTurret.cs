@@ -1,0 +1,217 @@
+using System;
+using GoldSrc.HalfLife;
+
+namespace GoldSrc.Maps;
+
+[Title( "GoldSrc Mounted Gun" )]
+[Icon( "track_changes" )]
+public sealed class BrushTurret : MapEntity
+{
+	[Property] public Angles Center { get; set; }
+	[Property] public float YawRange { get; set; }
+	[Property] public float PitchRange { get; set; }
+	[Property] public float YawRate { get; set; }
+	[Property] public float PitchRate { get; set; }
+	[Property] public float YawTolerance { get; set; }
+	[Property] public float PitchTolerance { get; set; }
+	[Property] public Vector3 Barrel { get; set; }
+	[Property] public float FireRate { get; set; } = 1;
+	[Property] public float MinimumRange { get; set; }
+	[Property] public float MaximumRange { get; set; }
+	[Property] public float Persistence { get; set; }
+	[Property] public bool StartOn { get; set; }
+	[Property] public bool RequireBarrelSight { get; set; }
+	[Property] public bool PlayerControlled { get; set; }
+	[Property] public int Bullet { get; set; }
+	[Property] public int BulletDamage { get; set; }
+	[Property] public int Spread { get; set; }
+	[Property] public EffectSprite Flash { get; set; }
+	[Property] public EffectSprite Smoke { get; set; }
+	[Property] public float SpriteScale { get; set; }
+	[Property] public Color SmokeTint { get; set; }
+	[Property] public SoundEvent RotationSound { get; set; }
+
+	private static readonly float[] Spreads = [0, 0.025f, 0.05f, 0.1f, 0.25f];
+	private Angles _motion;
+	private TimeUntil _nextThink;
+	private bool _on;
+	private float _lastSight = float.NegativeInfinity;
+	private float? _lastFire;
+	private Vector3 _lastTarget;
+	private SoundHandle _rotation;
+
+	private Vector3 Muzzle => WorldPosition + WorldRotation.Forward * Barrel.x
+		+ WorldRotation.Right * Barrel.y + WorldRotation.Up * Barrel.z;
+
+	protected override void OnStart()
+	{
+		_on = StartOn;
+		_nextThink = 1;
+		_lastTarget = Muzzle;
+	}
+
+	protected override void OnDisabled() => StopRotation();
+
+	public override void Trigger( GameObject activator = null ) => SetRunning( !_on );
+	public override void TurnOn( GameObject activator = null ) => SetRunning( true );
+	public override void TurnOff( GameObject activator = null ) => SetRunning( false );
+
+	private void SetRunning( bool active )
+	{
+		if ( !Networking.IsHost || !CanTrigger || PlayerControlled || _on == active ) return;
+		_on = active;
+		_lastFire = null;
+		_nextThink = 0.1f;
+		if ( !active )
+		{
+			_motion = default;
+			StopRotation();
+		}
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !Networking.IsHost || !_on || PlayerControlled ) return;
+		if ( _nextThink <= 0 ) TrackPlayer();
+		if ( !CanTrigger ) return;
+		var angles = WorldRotation.Angles();
+		angles.pitch = ClampAngle( angles.pitch + _motion.pitch * Time.Delta, Center.pitch, PitchRange );
+		angles.yaw = ClampAngle( angles.yaw + _motion.yaw * Time.Delta, Center.yaw, YawRange );
+		WorldRotation = angles.ToRotation();
+		if ( MathF.Abs( _motion.pitch ) > 1 || MathF.Abs( _motion.yaw ) > 1 )
+		{
+			if ( !_rotation.IsValid() && RotationSound is not null ) _rotation = Sound.Play( RotationSound, WorldPosition );
+		}
+		else StopRotation();
+	}
+
+	private void TrackPlayer()
+	{
+		_motion = default;
+		var muzzle = Muzzle;
+		var target = Scene.GetAllComponents<PlayerController>()
+			.Where( player => MapState.PlayerVitals( player ) is not { Health: <= 0 } )
+			.OrderBy( player => player.EyePosition.DistanceSquared( muzzle ) )
+			.FirstOrDefault();
+		_nextThink = target.IsValid() ? 0.1f : 2f;
+		if ( !target.IsValid() )
+		{
+			_lastFire = null;
+			return;
+		}
+
+		var distance = target.EyePosition.Distance( muzzle );
+		if ( distance < MinimumRange || MaximumRange > 0 && distance > MaximumRange )
+		{
+			_lastFire = null;
+			return;
+		}
+		var sight = Trace( muzzle, target.EyePosition );
+		bool visible = !sight.Hit || HitPlayer( sight, target );
+		var targetPosition = visible ? target.EyePosition : _lastTarget;
+		var delta = targetPosition - WorldPosition;
+		var aim = Rotation.LookAt( delta ).Angles();
+		aim.yaw += BarrelAngle( Barrel.y, delta.Length - Barrel.z );
+		aim.pitch += BarrelAngle( Barrel.z, delta.Length - Barrel.z );
+		if ( visible )
+		{
+			_lastTarget = targetPosition;
+			if ( MathF.Abs( AngleDistance( aim.yaw, Center.yaw ) ) <= YawRange ) _lastSight = Time.Now;
+		}
+
+		var angles = WorldRotation.Angles();
+		var yawError = AngleDistance( ClampAngle( aim.yaw, Center.yaw, YawRange ), angles.yaw );
+		var pitchError = AngleDistance( ClampAngle( aim.pitch, Center.pitch, PitchRange ), angles.pitch );
+		_motion.yaw = Math.Clamp( yawError * 10, -MathF.Abs( YawRate ), MathF.Abs( YawRate ) );
+		_motion.pitch = Math.Clamp( pitchError * 10, -MathF.Abs( PitchRate ), MathF.Abs( PitchRate ) );
+		var linedUp = RequireBarrelSight
+			? HitPlayer( Trace( muzzle, muzzle + WorldRotation.Forward * delta.Length ), target )
+			: MathF.Abs( yawError ) < YawTolerance && MathF.Abs( pitchError ) < PitchTolerance;
+		if ( Time.Now - _lastSight < Persistence && linedUp ) FireWhenReady();
+		else _lastFire = null;
+	}
+
+	private void FireWhenReady()
+	{
+		var now = Time.Now;
+		if ( _lastFire is not { } last )
+		{
+			_lastFire = now;
+			return;
+		}
+		var count = (int)((now - last) * FireRate);
+		if ( count <= 0 ) return;
+		_lastFire = now;
+		var muzzle = Muzzle;
+		for ( var i = 0; i < count; i++ )
+			if ( Bullet is >= 1 and <= 3 ) ShootBullet( muzzle );
+		Flash?.Spawn( Map, muzzle, SpriteScale, 60, 5, Color.White );
+		Smoke?.Spawn( Map, muzzle, SpriteScale, Game.Random.Float( 15, 20 ), 4, SmokeTint, Vector3.Up * Game.Random.Float( 40, 80 ) );
+		Fire( OnTrigger, GameObject );
+	}
+
+	private void ShootBullet( Vector3 muzzle )
+	{
+		var spread = Spread >= 0 && Spread < Spreads.Length ? Spreads[Spread] : 0;
+		float x, y;
+		do
+		{
+			x = Game.Random.Float( -0.5f, 0.5f ) + Game.Random.Float( -0.5f, 0.5f );
+			y = Game.Random.Float( -0.5f, 0.5f ) + Game.Random.Float( -0.5f, 0.5f );
+		} while ( x * x + y * y > 1 );
+
+		var direction = WorldRotation.Forward + spread * (WorldRotation.Right * x + WorldRotation.Up * y);
+		var trace = Trace( muzzle, muzzle + direction * 4096 );
+		BulletEffects.Tracer( muzzle, trace.EndPosition );
+		BulletEffects.ApplyHit( trace, GameObject, GameObject, muzzle, BulletDamage == 0 ? DefaultDamage() : BulletDamage );
+	}
+
+	private float DefaultDamage() => (Bullet, SuitItem.Skill) switch
+	{
+		(1, 3) => 8,
+		(1, _) => 5,
+		(2, 1) => 3,
+		(2, 3) => 5,
+		(2, _) => 4,
+		(3, 1) => 8,
+		_ => 10
+	};
+
+	private SceneTraceResult Trace( Vector3 start, Vector3 end ) => Scene.Trace.Ray( start, end )
+		.IgnoreGameObjectHierarchy( GameObject ).WithCollisionRules( "bullet" )
+		.WithoutTags( "playercontroller" ).UseHitboxes().Run();
+
+	private static bool HitPlayer( SceneTraceResult trace, PlayerController player ) =>
+		trace.GameObject.IsValid() && trace.GameObject.GetComponentInParent<PlayerController>() == player;
+
+	private static float AngleDistance( float angle, float center ) => MathF.IEEERemainder( angle - center, 360 );
+	private static float ClampAngle( float angle, float center, float range ) =>
+		center + Math.Clamp( AngleDistance( angle, center ), -MathF.Abs( range ), MathF.Abs( range ) );
+
+	private static float BarrelAngle( float offset, float distance ) => offset == 0 ? 0
+		: MathF.Atan2( offset, MathF.Sqrt( MathF.Max( 0, distance * distance - offset * offset ) ) ) * (180f / MathF.PI);
+
+	private void StopRotation()
+	{
+		_rotation?.Stop();
+		_rotation = null;
+	}
+
+	internal sealed record SavedGun( bool Active, Angles Motion, float Think, float? SightAge, float? FireAge, Vector3 Target );
+
+	internal SavedGun CaptureGun() => new( _on, _motion, _nextThink, float.IsFinite( _lastSight ) ? Time.Now - _lastSight : null,
+		_lastFire is { } last ? Time.Now - last : null, _lastTarget );
+
+	internal void RestoreGun( Transform transform, SavedGun state )
+	{
+		StopRotation();
+		WorldTransform = transform;
+		Transform.ClearInterpolation();
+		_on = state.Active;
+		_motion = state.Motion;
+		_nextThink = state.Think;
+		_lastSight = state.SightAge is { } sight ? Time.Now - sight : float.NegativeInfinity;
+		_lastFire = state.FireAge is { } fire ? Time.Now - fire : null;
+		_lastTarget = state.Target;
+	}
+}

@@ -8,6 +8,19 @@ internal static class BulletEffects
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	internal static void Tracer( Vector3 start, Vector3 end ) => ShowTracer( start, end );
 
+	internal static void ApplyHit( SceneTraceResult trace, GameObject attacker, GameObject weapon, Vector3 origin, float amount )
+	{
+		if ( !trace.Hit ) return;
+		var victim = trace.GameObject?.GetComponentInParent<Component.IDamageable>();
+		var flesh = trace.GameObject.IsValid() && Npc.ClassOf( trace.GameObject ) is not (MonsterClass.None or MonsterClass.Machine);
+		Impact( trace, flesh, victim is null );
+		if ( victim is null ) return;
+		var damage = new DamageInfo { Damage = amount, Hitbox = trace.Hitbox, Origin = origin, Position = trace.EndPosition, Attacker = attacker, Weapon = weapon };
+		damage.Tags.Add( "bullet" );
+		damage.Tags.Add( "nevergib" );
+		victim.OnDamage( damage );
+	}
+
 	internal static void ShowTracer( Vector3 start, Vector3 end )
 	{
 		if ( Application.IsDedicatedServer ) return;

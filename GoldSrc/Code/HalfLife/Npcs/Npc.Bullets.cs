@@ -33,15 +33,6 @@ public partial class Npc
 			.WithCollisionRules( "bullet" ).WithoutTags( "playercontroller" ).UseHitboxes().Run();
 		if ( tracerFrequency > 0 && _tracerCount++ % tracerFrequency == 0 )
 			BulletEffects.Tracer( origin, trace.EndPosition );
-		if ( !trace.Hit ) return;
-
-		var victim = trace.GameObject?.GetComponentInParent<Component.IDamageable>();
-		var flesh = trace.GameObject.IsValid() && ClassOf( trace.GameObject ) is not (MonsterClass.None or MonsterClass.Machine);
-		BulletEffects.Impact( trace, flesh, victim is null );
-		if ( victim is null ) return;
-		var damage = new DamageInfo { Damage = amount, Hitbox = trace.Hitbox, Origin = origin, Position = trace.EndPosition, Attacker = GameObject, Weapon = GameObject };
-		damage.Tags.Add( "bullet" );
-		damage.Tags.Add( "nevergib" );
-		victim.OnDamage( damage );
+		BulletEffects.ApplyHit( trace, GameObject, GameObject, origin, amount );
 	}
 }

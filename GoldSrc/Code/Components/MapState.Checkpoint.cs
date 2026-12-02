@@ -37,6 +37,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public BrushMover.SavedMove Move { get; set; }
 		public MonsterMaker.SavedMaker Maker { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
+		public BrushTurret.SavedGun BrushTurret { get; set; }
 	}
 
 	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script );
@@ -130,6 +131,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case MonsterMaker maker: entry.Maker = maker.CaptureMaker(); break;
 				case BrushMover mover: entry.Move = mover.CaptureMove(); break;
 				case TrackTrain train: entry.Train = train.CaptureTrain(); break;
+				case BrushTurret gun: entry.BrushTurret = gun.CaptureGun(); break;
 				case MultiSource source: entry.Inputs = source.InputStates; break;
 				case MultiManager manager:
 					entry.Running = manager.Running;
@@ -182,6 +184,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case MonsterMaker maker when entry.Count.HasValue: maker.Count = entry.Count.Value; break;
 				case BrushMover mover when entry.Move is not null: mover.RestoreMove( entry.Move ); break;
 				case TrackTrain train when entry.Train is not null: train.RestoreTrain( entry.Transform, entry.Train ); break;
+				case BrushTurret gun when entry.BrushTurret is not null: gun.RestoreGun( entry.Transform, entry.BrushTurret ); break;
 				case MultiSource source when entry.Inputs is not null: source.InputStates = entry.Inputs; source.Initialized = true; break;
 				case MultiManager manager:
 					manager.Running = entry.Running;
