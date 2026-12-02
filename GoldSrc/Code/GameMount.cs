@@ -14,6 +14,7 @@ public abstract partial class GameMount : BaseGameMount
 
 	public abstract IReadOnlyList<string> GameDirs { get; }
 	internal virtual bool SupportsMountedGuns => false;
+	internal virtual void ConfigureMountedGun( Maps.BrushTurret gun, Bsp.Entity entity ) { }
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,

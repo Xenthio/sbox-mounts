@@ -97,6 +97,7 @@ partial class MapBuilder
 			} );
 		}
 
+		Host.ConfigureMountedGun( gun, entity );
 		RegisterTarget( entity, gun );
 		WireTrigger( entity, gun );
 	}

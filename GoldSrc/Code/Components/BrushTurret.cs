@@ -109,7 +109,7 @@ public sealed partial class BrushTurret : MapEntity
 		else
 		{
 			if ( !_on ) return;
-			if ( _nextThink <= 0 ) TrackPlayer();
+			if ( _nextThink <= 0 ) TrackTarget();
 		}
 		if ( !CanTrigger ) return;
 		var angles = WorldRotation.Angles();
@@ -123,27 +123,29 @@ public sealed partial class BrushTurret : MapEntity
 		else StopRotation();
 	}
 
-	private void TrackPlayer()
+	private void TrackTarget()
 	{
 		_motion = default;
 		var muzzle = Muzzle;
-		var target = SelectPlayer( muzzle );
-		_nextThink = target.IsValid() ? 0.1f : 2f;
+		var targeting = GetComponent<MountedGunTargeting>();
+		var target = targeting.IsValid() ? targeting.FindTarget( this ) : SelectPlayer( muzzle )?.GameObject;
+		_nextThink = target.IsValid() ? 0.1f : targeting?.IdleInterval ?? 2f;
 		if ( !target.IsValid() )
 		{
 			_lastFire = null;
 			return;
 		}
 
-		var distance = target.EyePosition.Distance( muzzle );
+		var eyes = Npc.TargetEyePosition( target );
+		var distance = eyes.Distance( muzzle );
 		if ( distance < MinimumRange || MaximumRange > 0 && distance > MaximumRange )
 		{
 			_lastFire = null;
 			return;
 		}
-		var sight = Trace( muzzle, target.EyePosition );
-		bool visible = !sight.Hit || HitPlayer( sight, target );
-		var targetPosition = visible ? target.EyePosition : _lastTarget;
+		var sight = Trace( muzzle, eyes );
+		bool visible = !sight.Hit || HitTarget( sight, target );
+		var targetPosition = visible ? targeting?.AimPoint( target, eyes ) ?? eyes : _lastTarget;
 		var delta = targetPosition - WorldPosition;
 		var aim = Rotation.LookAt( delta ).Angles();
 		aim.yaw += BarrelAngle( Barrel.y, delta.Length - Barrel.z );
@@ -158,7 +160,7 @@ public sealed partial class BrushTurret : MapEntity
 		var error = AimError( aim, angles );
 		UpdateAim( error );
 		var linedUp = RequireBarrelSight
-			? HitPlayer( Trace( muzzle, muzzle + WorldRotation.Forward * delta.Length ), target )
+			? HitTarget( Trace( muzzle, muzzle + WorldRotation.Forward * delta.Length ), target )
 			: MathF.Abs( error.yaw ) < YawTolerance && MathF.Abs( error.pitch ) < PitchTolerance;
 		if ( Time.Now - _lastSight < Persistence && linedUp ) FireWhenReady();
 		else _lastFire = null;
@@ -287,8 +289,14 @@ public sealed partial class BrushTurret : MapEntity
 		.IgnoreGameObjectHierarchy( GameObject ).WithCollisionRules( "bullet" )
 		.WithoutTags( "playercontroller" ).UseHitboxes().Run();
 
-	private static bool HitPlayer( SceneTraceResult trace, PlayerController player ) =>
-		trace.GameObject.IsValid() && trace.GameObject.GetComponentInParent<PlayerController>() == player;
+	private static bool HitTarget( SceneTraceResult trace, GameObject target )
+	{
+		for ( var hit = trace.GameObject; hit.IsValid(); hit = hit.Parent )
+		{
+			if ( hit == target ) return true;
+		}
+		return false;
+	}
 
 	private static float AngleDistance( float angle, float center ) => MathF.IEEERemainder( angle - center, 360 );
 	private static float ClampAngle( float angle, float center, float range ) =>
