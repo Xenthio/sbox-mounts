@@ -8,13 +8,19 @@ partial class MapBuilder
 	private bool TrySpawnPickup( Entity entity )
 	{
 		if ( Host is OpposingForceMount && entity.ClassName == "item_generic" ) return TrySpawnGenericItem( entity );
-		if ( Host is not HalfLifeMount ) return false;
 		var name = entity.ClassName.ToLowerInvariant();
 		GameObject go;
 		var transform = new Transform( entity.Origin, entity.Rotation );
-		if ( name == "world_items" && entity.GetInt( "type" ) == 45 ) name = "item_suit";
+		if ( name == "world_items" ) name = entity.GetInt( "type" ) switch
+		{
+			44 => "item_battery",
+			45 => "item_suit",
+			_ => name
+		};
 		var itemPath = $"mount://{Host.Ident}/entities/items/{name}.prefab";
-		if ( name == "weaponbox" || Host.GetByPath( itemPath ) is SuitItemLoader )
+		var hasSuitPrefab = Host.GetByPath( itemPath ) is SuitItemLoader;
+		if ( Host is not HalfLifeMount && !hasSuitPrefab ) return false;
+		if ( name == "weaponbox" || hasSuitPrefab )
 		{
 			if ( name == "weaponbox" )
 			{
@@ -29,6 +35,7 @@ partial class MapBuilder
 			}
 			var item = go.GetComponent<SuitItem>( true );
 			item.ShortLogon = (entity.SpawnFlags & 1) != 0;
+			if ( go.GetComponent<ModelRenderer>( true ) is { } renderer ) ApplyBody( renderer, entity );
 			if ( name == "weaponbox" )
 			{
 				foreach ( var (key, value) in entity.KeyValues )

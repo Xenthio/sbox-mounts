@@ -14,6 +14,7 @@ public abstract partial class GameMount : BaseGameMount
 
 	public abstract IReadOnlyList<string> GameDirs { get; }
 	internal virtual bool SupportsMountedGuns => false;
+	internal virtual bool UsesHalfLifeSuitItems => this is HalfLifeMount;
 	internal virtual string ResolveMountedGunClass( string name ) => name;
 	internal virtual void ConfigureMountedGun( Maps.BrushTurret gun, Bsp.Entity entity ) { }
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
@@ -97,7 +98,7 @@ public abstract partial class GameMount : BaseGameMount
 			.Select( type => (Type: type, Pickup: type.GetAttribute<WeaponPickupAttribute>()) )
 			.Where( entry => entry.Pickup?.Mount == Ident ).ToArray();
 		var viewModels = weapons.SelectMany( entry => entry.Pickup.ViewModelPaths ).ToHashSet( System.StringComparer.OrdinalIgnoreCase );
-		var gameplayModels = registry is not null || weapons.Length > 0 ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
+		var gameplayModels = registry is not null || weapons.Length > 0 || UsesHalfLifeSuitItems ? new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase ) : null;
 		var originalModels = new Dictionary<string, string>( System.StringComparer.OrdinalIgnoreCase );
 		foreach ( var dir in GameDirs )
 		{
@@ -186,16 +187,25 @@ public abstract partial class GameMount : BaseGameMount
 		if ( weapons.Length > 0 )
 			MountWeapons( context, gameplayModels, weapons );
 		if ( this is HalfLifeMount )
-		{
 			MountHalfLifeAmmoPickups( context, gameplayModels );
+		if ( UsesHalfLifeSuitItems )
 			MountHalfLifeSuitItems( context, gameplayModels );
-		}
 
 		IsMounted = true;
 		return Task.CompletedTask;
 	}
 
-	private static void MountHalfLifeSuitItems( MountContext context, Dictionary<string, string> models )
+	private string FindGameplayModel( MountContext context, Dictionary<string, string> models, string relativePath, bool animated = false )
+	{
+		if ( models.TryGetValue( relativePath, out var local ) ) return local;
+		if ( FindFallbackFile( relativePath ) is not { } fallback ) return null;
+
+		context.Add( ResourceType.Model, fallback, new ModelLoader( fallback, animated ) );
+		models.Add( relativePath, fallback );
+		return fallback;
+	}
+
+	private void MountHalfLifeSuitItems( MountContext context, Dictionary<string, string> models )
 	{
 		(string ClassName, string Title, string Model)[] pickups =
 		[
@@ -206,9 +216,9 @@ public abstract partial class GameMount : BaseGameMount
 		];
 		foreach ( var (className, title, model) in pickups )
 		{
-			if ( !models.TryGetValue( $"models/{model}.mdl", out var modelPath ) ) continue;
+			if ( FindGameplayModel( context, models, $"models/{model}.mdl" ) is not { } modelPath ) continue;
 			var loader = new SuitItemLoader( className, title, modelPath );
-			loader.Tags.Add( "item" );
+			if ( this is HalfLifeMount ) loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{className}.prefab", loader );
 		}
 	}

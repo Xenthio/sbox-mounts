@@ -162,7 +162,7 @@ partial class MapBuilder
 	/// A scientist's -1 means "pick a head, any head", and head 2 is Luther, who gets his own skin
 	/// so his hands match his face.
 	/// </summary>
-	private static void ApplyBody( SkinnedModelRenderer renderer, Entity entity )
+	private static void ApplyBody( ModelRenderer renderer, Entity entity )
 	{
 		const int ScientistHeads = 4;
 		const int HeadLuther = 2;

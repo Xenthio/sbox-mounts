@@ -18,6 +18,7 @@ internal sealed class SuitItemLoader( string className, string title, string mod
 		{
 			Game.ActiveScene.Enabled = false;
 			var root = Create( title, className, model );
+			root.GetComponent<SuitItem>( true ).SoundMount = Host.Ident;
 			root.NetworkMode = NetworkMode.Object;
 			root.Enabled = true;
 		}
