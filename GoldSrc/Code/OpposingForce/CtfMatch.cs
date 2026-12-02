@@ -16,6 +16,9 @@ public sealed class CtfMatch : MapEntity
 	[Property] public string BlackMesaScoreIcon { get; set; }
 	[Property] public string OpposingForceScoreIcon { get; set; }
 
+	[Sync( SyncFlags.FromHost )] public int BlackMesaCaptures { get; private set; }
+	[Sync( SyncFlags.FromHost )] public int OpposingForceCaptures { get; private set; }
+
 	private const float SpawnClearance = 128;
 	private readonly Dictionary<Guid, CtfTeam> _connectionTeams = [];
 	private readonly HashSet<CtfPlayer> _assigned = [];
@@ -59,6 +62,25 @@ public sealed class CtfMatch : MapEntity
 			reserved.Add( start.Position );
 			DisplacerTravel.MovePlayer( player, start.Position, start.Rotation.Angles(), null );
 		}
+
+		foreach ( var flag in Map.Entities.OfType<CtfFlag>() )
+			if ( flag.IsValid() ) flag.Tick( this, players );
+	}
+
+	internal CtfFlag CarriedBy( GameObject player ) =>
+		Map.Entities.OfType<CtfFlag>().FirstOrDefault( flag => flag.IsValid() && flag.Carrier == player );
+
+	internal bool CaptureAtHome( CtfFlag home, PlayerController player, CtfPlayer member )
+	{
+		if ( !home.IsHome || CarriedBy( player.GameObject ) is not { IsValid: true } stolen || stolen.Team == home.Team )
+			return false;
+
+		stolen.ReturnHome();
+		home.AwardAssist( member );
+		member.AddPoints( 10 );
+		if ( home.Team == CtfTeam.BlackMesa ) BlackMesaCaptures++;
+		else OpposingForceCaptures++;
+		return true;
 	}
 
 	private static CtfTeam FewestPlayers( List<CtfPlayer> players ) =>
