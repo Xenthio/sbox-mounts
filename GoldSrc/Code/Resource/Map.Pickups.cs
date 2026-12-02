@@ -1,5 +1,6 @@
 using GoldSrc.Bsp;
 using GoldSrc.HalfLife;
+using GoldSrc.OpposingForce;
 
 namespace GoldSrc.Maps;
 
@@ -73,7 +74,10 @@ partial class MapBuilder
 				_ => name
 			};
 			var path = $"mount://{Host.Ident}/entities/items/{canonical}.prefab";
-			if ( Host.GetByPath( path ) is not AmmoPickupLoader || PrefabFile.Load( path ) is not { } prefab ) return false;
+			var loader = Host.GetByPath( path );
+			if ( loader is not (AmmoPickupLoader or SporePlantLoader) || PrefabFile.Load( path ) is not { } prefab ) return false;
+			if ( loader is SporePlantLoader )
+				transform = new Transform( entity.Origin + Vector3.Up * 16, (entity.Rotation.Angles() + new Angles( -90, 0, 0 )).ToRotation() );
 			go = GameObject.Clone( prefab, transform, startEnabled: false );
 		}
 

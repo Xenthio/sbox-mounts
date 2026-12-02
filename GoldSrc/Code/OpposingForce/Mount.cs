@@ -10,6 +10,7 @@ public partial class OpposingForceMount
 {
 	internal override bool UsesHalfLifeSuitItems => true;
 	internal override string WeaponDefinitionMount => "hl1";
+	internal override bool IsAnimatedGameplayModel( string relativePath ) => relativePath.Equals( SporePlant.ModelFile, StringComparison.OrdinalIgnoreCase );
 
 	private const string CrateGibModel = "models/med_crategibs.mdl";
 
@@ -40,6 +41,12 @@ public partial class OpposingForceMount
 		if ( !IsMounted ) return mount;
 		MountRifleAmmo( context, "5.56mm Belt", "w_saw_clip", MachineGun.AmmoPool, MachineGun.MagazineSize );
 		MountRifleAmmo( context, "7.62mm Magazine", "w_m40a1clip", SniperRifle.AmmoPool, SniperRifle.MagazineSize );
+		if ( FindMountPath( SporePlant.ModelFile ) is { } sporePlant )
+		{
+			var loader = new SporePlantLoader( sporePlant );
+			loader.Tags.Add( "item" );
+			context.Add( ResourceType.PrefabFile, "entities/items/ammo_spore.prefab", loader );
+		}
 		foreach ( var sprite in TurretSprites )
 		{
 			if ( FindFile( sprite ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
