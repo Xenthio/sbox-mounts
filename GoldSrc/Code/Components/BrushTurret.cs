@@ -27,6 +27,7 @@ public sealed partial class BrushTurret : MapEntity
 	[Property] public int Spread { get; set; }
 	[Property] public ExplosionEffect MortarExplosion { get; set; }
 	[Property] public int MortarMagnitude { get; set; }
+	[Property] public string RocketModel { get; set; }
 	[Property] public EffectSprite Flash { get; set; }
 	[Property] public EffectSprite Smoke { get; set; }
 	[Property] public float SpriteScale { get; set; }
@@ -193,10 +194,20 @@ public sealed partial class BrushTurret : MapEntity
 			var position = trace.Hit ? trace.EndPosition + trace.Normal * (1f / 32f) : trace.EndPosition;
 			DetonateMortar( position );
 		}
+		else if ( !string.IsNullOrEmpty( RocketModel ) )
+		{
+			for ( var i = 0; i < count; i++ )
+				NpcProjectile.Fire<PlayerRocket>( GameObject, RocketModel, 100, null, muzzle, WorldRotation.Forward, 250, ParentRocket );
+		}
 		else if ( Bullet is >= 1 and <= 3 )
 			for ( var i = 0; i < count; i++ ) ShootBullet( muzzle, attacker );
 		ShowMuzzleEffects( muzzle );
 		Fire( OnTrigger, GameObject );
+	}
+
+	private void ParentRocket( PlayerRocket rocket )
+	{
+		if ( Map.IsValid() ) rocket.GameObject.SetParent( Map.GameObject, true );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

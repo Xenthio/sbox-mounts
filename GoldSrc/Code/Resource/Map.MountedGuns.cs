@@ -54,6 +54,8 @@ partial class MapBuilder
 			gun.MortarMagnitude = entity.GetInt( "iMagnitude" );
 			gun.MortarExplosion = PrepareMortarExplosion();
 		}
+		if ( entity.ClassName == "func_tankrocket" && Host.FindMountPath( "models/rpgrocket.mdl" ) is { } rocket )
+			gun.RocketModel = $"mount://{Host.Ident}/{rocket}.vmdl";
 
 		RegisterTarget( entity, gun );
 		WireTrigger( entity, gun );
