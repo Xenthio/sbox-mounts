@@ -6,6 +6,8 @@ namespace GoldSrc.OpposingForce;
 [Hide]
 public sealed partial class CtfMatch : MapEntity, Component.IDamageable.IEvents
 {
+	internal override bool NeedsBspContents => true;
+
 	[Property] public float FlagReturnTime { get; set; } = 30;
 	[Property] public float PowerupRespawnTime { get; set; } = 30;
 	[Property] public float CaptureAssistTime { get; set; } = 10;

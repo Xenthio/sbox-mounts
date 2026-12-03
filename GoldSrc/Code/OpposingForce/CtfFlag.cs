@@ -29,6 +29,12 @@ public sealed class CtfFlag : MapEntity
 	private TimeUntil _assistIn;
 	private CtfPlayer _lastAttacker;
 	private TimeSince _attacked;
+	private CtfDrop _drop;
+
+	protected override void OnFixedUpdate()
+	{
+		if ( Networking.IsHost && IsDropped ) _drop.Advance( this );
+	}
 
 	protected override void OnUpdate()
 	{
@@ -58,14 +64,14 @@ public sealed class CtfFlag : MapEntity
 		if ( _wasCarried )
 		{
 			var holder = Carrier?.GetComponent<PlayerController>();
-			if ( holder.IsValid() ) _lastCarrierPosition = holder.WorldPosition;
+			if ( holder.IsValid() ) _lastCarrierPosition = CtfDrop.Origin( holder );
 			if ( !holder.IsValid() || !players.Contains( holder ) || holder.GetComponent<CtfPlayer>() is not { Team: var team }
 				|| team == Team || team == CtfTeam.Any )
 				Drop( match, Carrier );
 			return;
 		}
 
-		if ( IsDropped && _returnIn <= 0 ) ReturnHome();
+		if ( IsDropped && (_drop.NeedsEarlyReturn( this ) || _returnIn <= 0) ) ReturnHome();
 
 		var bounds = GoalBounds + WorldPosition;
 		foreach ( var player in players )
@@ -90,7 +96,7 @@ public sealed class CtfFlag : MapEntity
 			if ( match.CarriedBy( player.GameObject ).IsValid() ) continue;
 			// Recovering a flag dropped by a teammate does not count as a second steal.
 			if ( IsHome ) match.AddPoints( member, 1 );
-			_lastCarrierPosition = player.WorldPosition;
+			_lastCarrierPosition = CtfDrop.Origin( player );
 			_lastAttacker = null;
 			Carrier = player.GameObject;
 			_wasCarried = true;
@@ -122,6 +128,7 @@ public sealed class CtfFlag : MapEntity
 	{
 		Carrier = null;
 		_wasCarried = IsDropped = false;
+		_drop = default;
 		WorldPosition = Home;
 	}
 
@@ -129,17 +136,10 @@ public sealed class CtfFlag : MapEntity
 	{
 		Carrier = null;
 		_wasCarried = false;
-		var trace = Scene.Trace.Ray( _lastCarrierPosition + Vector3.Up * 24, _lastCarrierPosition + Vector3.Down * 256 )
-			.IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger", "player", "playercontroller", "npc" );
-		if ( carrier.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( carrier );
-		var floor = trace.Run();
-		if ( !floor.Hit || floor.StartedSolid )
-		{
-			ReturnHome();
-			return;
-		}
-		WorldPosition = floor.EndPosition;
+		var position = carrier?.GetComponent<PlayerController>() is { IsValid: true } player
+			? CtfDrop.Origin( player ) : _lastCarrierPosition;
+		_drop.Begin( this, position, Vector3.Zero );
 		IsDropped = true;
-		_returnIn = MathF.Max( 0, match.FlagReturnTime );
+		_returnIn = MathF.Max( CtfDrop.HazardDelay, match.FlagReturnTime );
 	}
 }

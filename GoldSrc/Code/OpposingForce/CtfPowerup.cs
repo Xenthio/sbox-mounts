@@ -33,9 +33,7 @@ public sealed class CtfPowerup : MapEntity
 	private TimeUntil _return;
 	private bool _initialized;
 	private bool _relocating;
-	private bool _airborne;
-	private float _flightStartHeight;
-	private Vector3 _velocity;
+	private CtfDrop _drop;
 	private Vector3 _lastPosition;
 
 	protected override void OnUpdate()
@@ -45,28 +43,7 @@ public sealed class CtfPowerup : MapEntity
 
 	protected override void OnFixedUpdate()
 	{
-		if ( !Networking.IsHost || !_airborne ) return;
-		var dt = Time.Delta;
-		_velocity += Vector3.Down * (800 * dt);
-		var hit = Scene.Trace.Ray( WorldPosition + Vector3.Up, WorldPosition + Vector3.Up + _velocity * dt )
-			.WithTag( "world" ).Run();
-		if ( hit.StartedSolid || _flightStartHeight - WorldPosition.z > 1024 )
-		{
-			_airborne = Available = false;
-			_return = ReclaimDelay;
-			return;
-		}
-
-		WorldPosition = hit.EndPosition - Vector3.Up;
-		if ( hit.Hit )
-		{
-			_airborne = false;
-			WorldRotation = Rotation.Identity;
-		}
-		else
-		{
-			WorldRotation = Rotation.FromPitch( 400 * dt ) * WorldRotation;
-		}
+		if ( Networking.IsHost && _relocating ) _drop.Advance( this );
 	}
 
 	internal void Tick( CtfMatch match, PlayerController[] players )
@@ -80,12 +57,12 @@ public sealed class CtfPowerup : MapEntity
 		if ( Carrier.IsValid() || _member is not null )
 		{
 			var player = Carrier?.GetComponent<PlayerController>();
-			if ( player.IsValid() ) _lastPosition = player.WorldPosition;
+			if ( player.IsValid() ) _lastPosition = CtfDrop.Origin( player );
 			if ( !player.IsValid() || !_member.IsValid() || _member.Team == CtfTeam.Any || !players.Contains( player ) )
 				Drop( match, player, thrown: false );
 			return;
 		}
-		if ( _relocating && _return <= 0 )
+		if ( _relocating && (_drop.NeedsEarlyReturn( this ) || _return <= 0) )
 			Place( match.ChoosePowerupSpawn( this ) );
 
 		if ( !Available ) return;
@@ -101,8 +78,9 @@ public sealed class CtfPowerup : MapEntity
 			_member = member;
 			_member.Powerup = this;
 			Carrier = player.GameObject;
-			_lastPosition = player.WorldPosition;
-			Available = _airborne = _relocating = false;
+			_lastPosition = CtfDrop.Origin( player );
+			_drop = default;
+			Available = _relocating = false;
 			if ( Kind == CtfPowerupKind.Health && MapState.PlayerVitals( player ) is { Health: < 100 } vitals )
 				vitals.Health = MathF.Min( 100, vitals.Health + (SuitItem.Skill >= 3 ? 10 : 15) );
 			if ( Kind == CtfPowerupKind.Backpack ) CtfPlayer.CollectBackpack( player );
@@ -119,17 +97,13 @@ public sealed class CtfPowerup : MapEntity
 		if ( _member.IsValid() ) _member.Powerup = null;
 		_member = null;
 		Carrier = null;
-		_relocating = Available = _airborne = true;
-		_return = match.PowerupRespawnTime;
-		_velocity = Vector3.Zero;
-		var pos = player.IsValid() ? player.WorldPosition : _lastPosition;
-		WorldPosition = pos + Vector3.Up * (thrown ? 52 : 16);
-		_flightStartHeight = WorldPosition.z;
+		_relocating = Available = true;
+		_return = MathF.Max( CtfDrop.HazardDelay, match.PowerupRespawnTime );
+		var position = player.IsValid() ? CtfDrop.Origin( player ) : _lastPosition;
+		var velocity = thrown ? player.EyeTransform.Rotation.Forward * 274 + player.Body.Velocity : Vector3.Zero;
+		_drop.Begin( this, position, velocity, thrown ? 400 : 0 );
 		if ( thrown )
-		{
-			_velocity = player.EyeTransform.Rotation.Forward * 274 + player.Body.Velocity;
 			Map.SourceMount?.NpcAudio.Emit( "ctf/itemthrow.wav", WorldPosition );
-		}
 	}
 
 	private void Place( Vector3 position )
@@ -142,7 +116,8 @@ public sealed class CtfPowerup : MapEntity
 		}
 		WorldPosition = trace.Hit && !trace.StartedSolid ? trace.EndPosition : position;
 		WorldRotation = Rotation.Identity;
-		_airborne = _relocating = false;
+		_drop = default;
+		_relocating = false;
 		_previousOwner = null;
 		Available = true;
 	}
