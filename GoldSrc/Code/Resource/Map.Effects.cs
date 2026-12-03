@@ -191,10 +191,9 @@ partial class MapBuilder
 
 	private DecalSurfaces PrepareExplosions( BspFile bsp )
 	{
-		if ( _explosions.Count == 0 && !_beams.Any( x => x.Decals ) ) return null;
 		var surfaces = _explosions.Any( x => !x.NoDecal ) || _beams.Any( x => x.Decals ) ? BuildDecalSurfaces( bsp ) : null;
 		ExplosionEnvironment environment = null;
-		if ( _explosions.Any( x => !x.NoDamage ) )
+		if ( _explosions.Any( x => !x.NoDamage ) || _entities.Values.Any( entity => entity.NeedsBspContents ) )
 		{
 			environment = _mapState.GameObject.AddComponent<ExplosionEnvironment>();
 			environment.Root = checked((int)bsp.Models[0].HeadNode0);
