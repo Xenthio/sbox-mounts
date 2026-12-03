@@ -4,7 +4,7 @@ using GoldSrc.Maps;
 namespace GoldSrc.OpposingForce;
 
 [Hide]
-public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
+public sealed partial class CtfMatch : MapEntity, Component.IDamageable.IEvents
 {
 	[Property] public float FlagReturnTime { get; set; } = 30;
 	[Property] public float PowerupRespawnTime { get; set; } = 30;
@@ -63,6 +63,7 @@ public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
 			{
 				member = player.GameObject.AddComponent<CtfPlayer>();
 				member.Team = team;
+				RestoreScore( member, owner );
 				_assigned.Add( member );
 				participants.Add( member );
 				player.GameObject.Network.Refresh( member );
@@ -121,8 +122,8 @@ public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
 			return false;
 
 		stolen.ReturnHome();
-		home.AwardAssist( member );
-		member.AddPoints( 10 );
+		home.AwardAssist( this, member );
+		AddPoints( member, 10 );
 		AddTeamScore( home.Team, 1 );
 		return true;
 	}
@@ -171,6 +172,7 @@ public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
 		}
 		_assigned.Clear();
 		_connectionTeams.Clear();
+		_connectionScores.Clear();
 		_placed.Clear();
 		_lastSpawn.Clear();
 	}

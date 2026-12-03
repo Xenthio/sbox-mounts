@@ -7,7 +7,9 @@ namespace GoldSrc.OpposingForce;
 public sealed partial class CtfPlayer : Component, PlayerController.IEvents, GoldSrc.HalfLife.IStudioReloadCapacity
 {
 	[Sync( SyncFlags.FromHost )] private int TeamNumber { get; set; }
-	[Sync( SyncFlags.FromHost )] public int ObjectivePoints { get; private set; }
+	[Sync( SyncFlags.FromHost )] public int ObjectivePoints { get; internal set; }
+	[Sync( SyncFlags.FromHost )] public int Frags { get; internal set; }
+	[Sync( SyncFlags.FromHost )] public int Deaths { get; internal set; }
 	[Sync( SyncFlags.FromHost )] public CtfPowerup Powerup { get; internal set; }
 
 	private bool _drainHealth;
@@ -44,8 +46,6 @@ public sealed partial class CtfPlayer : Component, PlayerController.IEvents, Gol
 		_nextJumpSound = 0.25f;
 		Powerup.Map.SourceMount?.NpcAudio.Emit( "ctf/pow_big_jump.wav", WorldPosition );
 	}
-
-	internal void AddPoints( int amount ) => ObjectivePoints += amount;
 
 	public CtfTeam Team
 	{

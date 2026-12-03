@@ -27,6 +27,8 @@ public sealed class CtfFlag : MapEntity
 	private TimeUntil _returnIn;
 	private CtfPlayer _lastReturner;
 	private TimeUntil _assistIn;
+	private CtfPlayer _lastAttacker;
+	private TimeSince _attacked;
 
 	protected override void OnUpdate()
 	{
@@ -78,7 +80,7 @@ public sealed class CtfFlag : MapEntity
 					ReturnHome();
 					_lastReturner = member;
 					_assistIn = match.CaptureAssistTime;
-					member.AddPoints( 1 );
+					match.AddPoints( member, 1 );
 					return;
 				}
 				if ( match.CaptureAtHome( this, player, member ) ) return;
@@ -87,8 +89,9 @@ public sealed class CtfFlag : MapEntity
 
 			if ( match.CarriedBy( player.GameObject ).IsValid() ) continue;
 			// Recovering a flag dropped by a teammate does not count as a second steal.
-			if ( IsHome ) member.AddPoints( 1 );
+			if ( IsHome ) match.AddPoints( member, 1 );
 			_lastCarrierPosition = player.WorldPosition;
+			_lastAttacker = null;
 			Carrier = player.GameObject;
 			_wasCarried = true;
 			IsDropped = false;
@@ -99,12 +102,21 @@ public sealed class CtfFlag : MapEntity
 		}
 	}
 
-	internal void AwardAssist( CtfPlayer capturer )
+	internal void AwardAssist( CtfMatch match, CtfPlayer capturer )
 	{
 		if ( _assistIn > 0 && _lastReturner.IsValid() && _lastReturner != capturer && _lastReturner.Team == Team )
-			_lastReturner.AddPoints( 1 );
+			match.AddPoints( _lastReturner, 1 );
 		_lastReturner = null;
 	}
+
+	internal void RecordCarrierHit( CtfPlayer attacker )
+	{
+		_lastAttacker = attacker;
+		_attacked = 0;
+	}
+
+	internal bool CarrierWasHitBy( CtfPlayer attacker, float seconds ) =>
+		Carrier.IsValid() && _lastAttacker == attacker && _attacked < seconds;
 
 	internal void ReturnHome()
 	{
