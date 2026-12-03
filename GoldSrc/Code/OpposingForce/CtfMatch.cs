@@ -26,11 +26,14 @@ public sealed class CtfMatch : MapEntity, Component.IDamageable.IEvents
 	private readonly Dictionary<CtfTeam, CtfSpawn> _lastSpawn = [];
 	private TimeUntil _nextRosterCheck;
 	private CtfPowerupSpawn _lastPowerupSpawn;
+	private CtfHud _hud;
 
 	protected override void OnUpdate()
 	{
-		if ( Application.IsDedicatedServer || !Map.IsValid() || Scene.Camera is not { IsValid: true } camera ) return;
-		CtfHudIcon.DrawVisible( camera, Map.Entities.OfType<CtfHudIcon>() );
+		if ( Application.IsHeadless || !Map.IsValid() || Scene.Camera is not { IsValid: true } camera ||
+			Map.SourceMount is not { } mount ) return;
+		_hud ??= new CtfHud( mount );
+		_hud.Draw( camera, this );
 	}
 
 	protected override void OnFixedUpdate()

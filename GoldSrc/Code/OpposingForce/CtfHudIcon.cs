@@ -27,24 +27,19 @@ public sealed class CtfHudIcon : MapEntity
 			if ( icon.IsValid() && icon != this && icon.Slot == Slot ) icon.Visible = false;
 	}
 
-	internal static void DrawVisible( CameraComponent camera, IEnumerable<CtfHudIcon> icons )
+	internal static Vector2 DrawVisible( Painter painter, IEnumerable<CtfHudIcon> icons )
 	{
 		var visible = icons.Where( icon => icon.IsValid() && icon.Visible ).OrderBy( icon => icon.Slot );
-		using var iterator = visible.GetEnumerator();
-		if ( !iterator.MoveNext() ) return;
-
-		using var painter = camera.BeginHud();
-		painter.BlendMode = Sandbox.BlendMode.Lighten;
 		var size = painter.Bounds.Size;
 		var centerY = System.MathF.Floor( size.y / 2 );
 		var left = new Vector2( 5, centerY + 32 );
-		do
+		foreach ( var icon in visible )
 		{
-			var icon = iterator.Current;
 			if ( icon.Slot is >= 0 and < 5 ) left.y -= icon.Draw( painter, left, stack: true );
 			else if ( icon.Slot is >= 5 and < 8 ) icon.Draw( painter, new Vector2( 100, centerY ), stack: false );
 			else if ( icon.Slot is >= 8 and < 11 ) icon.Draw( painter, new Vector2( size.x - 100, centerY ), stack: false );
-		} while ( iterator.MoveNext() );
+		}
+		return left;
 	}
 
 	private float Draw( Painter painter, Vector2 position, bool stack )
@@ -55,9 +50,14 @@ public sealed class CtfHudIcon : MapEntity
 		var size = Vector2.Min( Source.Size, _texture.Size - Source.Position );
 		if ( size.x <= 0 || size.y <= 0 ) return 0;
 		if ( stack ) position.y -= size.y + 5;
-		using var scope = painter.Scope();
-		painter.Clip( new Rect( position, size ) );
-		painter.Texture( _texture, new Rect( position - Source.Position, _texture.Size ), Tint, FilterMode.Point );
+		DrawSprite( painter, _texture, new Rect( Source.Position, size ), position, Tint );
 		return size.y + 5;
+	}
+
+	internal static void DrawSprite( Painter painter, Texture texture, Rect source, Vector2 position, Color tint )
+	{
+		using var scope = painter.Scope();
+		painter.Clip( new Rect( position, source.Size ) );
+		painter.Texture( texture, new Rect( position - source.Position, texture.Size ), tint, FilterMode.Point );
 	}
 }
