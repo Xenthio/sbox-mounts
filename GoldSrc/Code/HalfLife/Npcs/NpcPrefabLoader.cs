@@ -109,6 +109,7 @@ internal sealed class NpcPrefabLoader( TypeDescription component, NpcDefinitionA
 		npc.Animation = animation;
 		npc.Health = definition.UsesSkillHealth ? 0 : definition.Health;
 		npc.EyeHeight = definition.Height * 0.8f;
+		Host.ConfigureNpcPrefab( npc );
 	}
 
 	protected override void Shutdown()

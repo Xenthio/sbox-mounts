@@ -48,11 +48,7 @@ public class CrossbowBolt : NpcProjectile
 		WorldPosition = hit.EndPosition + (victim is null ? -direction * 12 : hit.Normal * 2);
 		Velocity = Vector3.Zero;
 		ImpactEffects( hit.EndPosition, direction, victim is not null, false, ImpactMount );
-		if ( Explosive )
-		{
-			_detonateAt = 0.1f;
-			return;
-		}
+		if ( TryScheduleDetonation() ) return;
 
 		if ( victim is null && (hit.Body is null || hit.Body.BodyType == PhysicsBodyType.Static) )
 		{
@@ -63,6 +59,13 @@ public class CrossbowBolt : NpcProjectile
 		}
 
 		GameObject.Destroy();
+	}
+
+	protected bool TryScheduleDetonation()
+	{
+		if ( !Explosive ) return false;
+		_detonateAt = 0.1f;
+		return true;
 	}
 
 	protected override void OnFixedUpdate()
@@ -89,7 +92,7 @@ public class CrossbowBolt : NpcProjectile
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void ImpactEffects( Vector3 position, Vector3 direction, bool body, bool stick, string mountId = "hl1" )
+	internal static void ImpactEffects( Vector3 position, Vector3 direction, bool body, bool stick, string mountId = "hl1", string modelPath = null )
 	{
 		if ( Sandbox.Mounting.Directory.Get( mountId ) is not GameMount mount ) return;
 		if ( body )
@@ -99,12 +102,17 @@ public class CrossbowBolt : NpcProjectile
 		}
 		NpcAudio.Play( mount.NpcAudio.Find( "weapons/xbow_hit1.wav" ), position, Game.Random.Float( 0.95f, 1 ), Game.Random.Float( 0.98f, 1.05f ) );
 		if ( !WaterBody.Find( Game.ActiveScene, position ).IsValid() ) StudioSparks.Emit( position, 6 );
-		if ( !stick || mount.FindMountPath( "models/crossbow_bolt.mdl" ) is not { } path ) return;
+		if ( !stick ) return;
+		if ( modelPath is null )
+		{
+			if ( mount.FindMountPath( "models/crossbow_bolt.mdl" ) is not { } path ) return;
+			modelPath = mountId == "hl1" ? ModelAsset : $"mount://{mountId}/{path}.vmdl";
+		}
 		var bolt = new GameObject( false, "Embedded crossbow bolt" );
 		bolt.NetworkMode = NetworkMode.Never;
 		bolt.WorldPosition = position - direction * 10;
 		bolt.WorldRotation = Rotation.LookAt( direction );
-		bolt.AddComponent<ModelRenderer>().Model = Model.Load( mountId == "hl1" ? ModelAsset : $"mount://{mountId}/{path}.vmdl" );
+		bolt.AddComponent<ModelRenderer>().Model = Model.Load( modelPath );
 		bolt.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 5;
 		bolt.Enabled = true;
 	}

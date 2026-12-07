@@ -10,16 +10,15 @@ namespace GoldSrc.Maps;
 partial class MapBuilder
 {
 	/// <summary>
-	/// The model each monster sets in its Spawn(). monster_generic is the only one that carries
-	/// its own, in a "model" key.
+	/// The model each monster sets in its Spawn(). Generic actors and furniture carry a "model" key.
 	/// </summary>
-	private static string MonsterModel( Entity entity ) => entity.ClassName switch
+	private string MonsterModel( Entity entity ) => entity.ClassName switch
 	{
 		"monster_barney" => "models/barney.mdl",
 		"monster_scientist" or "monster_sitting_scientist" => "models/scientist.mdl",
 		"monster_gman" => "models/gman.mdl",
 		"monster_generic" => entity.GetString( "model" ),
-		_ => null
+		_ => Host.GetMapMonsterModel( entity )
 	};
 
 	/// <summary>
@@ -93,16 +92,12 @@ partial class MapBuilder
 			npc.Body = entity.GetInt( "body", npc.Body );
 			npc.Skin = entity.GetInt( "skin" );
 			if ( npc.Definition?.UsesSkillHealth != true && entity.GetFloat( "health" ) > 0 ) npc.Health = entity.GetFloat( "health" );
-			if ( entity.ClassName is "monster_generic" or "monster_furniture"
-				&& LoadMountedModel( entity.GetString( "model" ) ) is { IsError: false } model )
-			{
-				npc.ModelPath = model.ResourcePath;
-				npc.Renderer.Model = model;
-			}
+
+			Host.ConfigureMapNpc( npc, entity, FilePath );
+			npc.ApplyMapModel( entity );
 			RegisterMonster( go, entity, npc.Renderer, npc );
 			npc.ConfigureMapEntity( entity );
 			npc.ApplyMapProperties( entity );
-			npc.ApplyMapModel( entity );
 		}
 		else if ( go.GetComponent<ConditionZeroDeletedScenes.CampaignRepel>( true ) is { } rappel )
 		{
@@ -119,7 +114,7 @@ partial class MapBuilder
 			}
 			RegisterMonster( go, entity, corpse.Renderer, null );
 		}
-		else
+		else if ( !Host.ConfigureMapCorpse( this, go, entity ) )
 		{
 			go.GetComponent<PosedCorpse>( true )?.ConfigureMapEntity( entity );
 			go.GetComponent<GruntRepel>( true )?.ApplyMapProperties( entity );
@@ -160,7 +155,7 @@ partial class MapBuilder
 		return true;
 	}
 
-	private void SpawnMonster( GameObject go, Entity entity )
+	private void SpawnMonster( BspFile bsp, GameObject go, Entity entity )
 	{
 		var model = LoadMountedModel( MonsterModel( entity ) );
 
@@ -171,6 +166,7 @@ partial class MapBuilder
 		ApplyBody( renderer, entity );
 
 		RegisterMonster( go, entity, renderer, null );
+
 	}
 
 	private void RegisterMonster( GameObject go, Entity entity, SkinnedModelRenderer renderer, Npc npc )
@@ -182,6 +178,7 @@ partial class MapBuilder
 		monster.ApplyTriggerProperties( entity );
 		monster.Renderer = renderer;
 		if ( npc is null ) monster.IdleSequence = MonsterIdle( entity );
+		Host.ConfigureMapMonster( monster );
 
 		RegisterTarget( entity, monster );
 	}
@@ -252,6 +249,7 @@ partial class MapBuilder
 		script.SearchRadius = entity.GetFloat( "m_flRadius" );
 		script.ActorName = entity.GetString( "m_iszEntity" );
 		script.PlaySequence = entity.GetString( "m_iszPlay" );
+		script.LeaveCorpse = (entity.SpawnFlags & 8) != 0;
 
 		RegisterTarget( entity, script );
 		WireTrigger( entity, script );

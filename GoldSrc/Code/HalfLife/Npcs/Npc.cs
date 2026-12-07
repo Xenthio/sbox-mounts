@@ -230,6 +230,7 @@ public partial class Npc : BaseNpc
 
 	protected override void OnUpdate()
 	{
+
 		if ( ScriptedIdle is null && !_script.IsValid() ) base.OnUpdate();
 		if ( MapNavigation.IsValid() && Movement is NavigationLayer { MovementMode: NavigationLayer.MovementModes.Kinematic } )
 			MapNavigation.UpdatePosition = Movement.MoveTarget.HasValue;
@@ -291,9 +292,9 @@ public partial class Npc : BaseNpc
 	internal virtual float IdleMovementPace => 0.6f;
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void MuzzleFlash( Vector3 position, string sprite, float size )
+	internal static void MuzzleFlash( Vector3 position, string sprite, float size, string mountIdent = "hl1" )
 	{
-		if ( Sandbox.Mounting.Directory.Get( "hl1" ) is not HalfLifeMount mount || mount.GetIndexedSprite( sprite ) is not { } flash )
+		if ( Sandbox.Mounting.Directory.Get( mountIdent ) is not GameMount mount || mount.GetIndexedSprite( sprite ) is not { } flash )
 			return;
 		var go = new GameObject( false, "Muzzle flash" );
 		go.NetworkMode = NetworkMode.Never;

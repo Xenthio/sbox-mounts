@@ -13,6 +13,7 @@ public abstract class ClassicCrossbow : ProjectileWeapon
 {
 	internal const float BoltDamage = 50;
 	internal virtual float ScopedDamage( GameObject target ) => 120;
+	internal virtual string ScopedBoltModel => null;
 	internal override float ZoomFieldOfView => 20;
 	internal virtual bool UseScopedHitscan => Zoomed && Networking.MaxPlayers > 1;
 
@@ -77,7 +78,7 @@ public abstract class ClassicCrossbow : ProjectileWeapon
 			ShootBullet( hit, damage, 0, new TagSet { "bullet", "nevergib" } );
 		}
 		var stick = victim is null && hit.Body?.BodyType != PhysicsBodyType.Dynamic && !hit.HasTag( "glass" );
-		CrossbowBolt.ImpactEffects( hit.EndPosition, ray.Forward, victim is not null, stick, Definition.Mount );
+		CrossbowBolt.ImpactEffects( hit.EndPosition, ray.Forward, victim is not null, stick, Definition.Mount, ScopedBoltModel );
 		return true;
 	}
 

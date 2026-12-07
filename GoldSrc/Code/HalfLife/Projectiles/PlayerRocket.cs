@@ -58,7 +58,7 @@ public class PlayerRocket : RocketProjectile
 			Velocity = Velocity * 0.2f + desired * (Velocity.Length * 0.798f);
 			if ( !underwater && Velocity.Length < 1500 )
 			{
-				Blast.Detonate( GameObject, Shooter.IsValid() ? Shooter : GameObject, WorldPosition, Vector3.Up, Damage, false, BlastMount, normalDamage: NormalDamage );
+				Detonate( WorldPosition, Vector3.Up, false );
 				GameObject.Destroy();
 				return;
 			}
@@ -102,7 +102,10 @@ public class PlayerRocket : RocketProjectile
 	static void ShowBubbles( Vector3 start, Vector3 end ) => Blast.BubbleTrail( Game.ActiveScene, start, end, 4, "Rocket bubbles" );
 
 	internal override void OnImpact( IDamageable victim, Vector3 position, Vector3 normal )
-		=> Blast.Detonate( GameObject, Shooter.IsValid() ? Shooter : GameObject, position, normal, Damage, true, BlastMount, normalDamage: NormalDamage );
+		=> Detonate( position, normal, true );
+
+	protected virtual void Detonate( Vector3 position, Vector3 normal, bool hit )
+		=> Blast.Detonate( GameObject, Shooter.IsValid() ? Shooter : GameObject, position, normal, Damage, hit, BlastMount, normalDamage: NormalDamage );
 
 	internal virtual GameMount BlastMount => null;
 }

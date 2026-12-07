@@ -36,6 +36,15 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual bool IsPlayerStart( string name ) => false;
 	internal virtual string GetWeaponHudManifest( string className ) => className;
 
+	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
+	internal virtual void ConfigureNpcPrefab( Npc npc ) { }
+	internal virtual void ConfigureMapNpc( Npc npc, Bsp.Entity entity, string mapPath ) { }
+	internal virtual void ConfigureMapMonster( Maps.Monster monster ) { }
+	internal virtual string GetMapMonsterModel( Bsp.Entity entity ) => null;
+	internal virtual bool ConfigureMapCorpse( Maps.MapBuilder map, GameObject corpse, Bsp.Entity entity ) => false;
+	internal virtual void ConfigureWeaponPickup( GameObject pickup, Bsp.Entity entity ) { }
+	internal virtual Maps.MapAmmoPickup? GetMapAmmoPickup( string name, Bsp.Entity entity ) => null;
+
 	internal BaseFileSystem FileSystem { get; private set; }
 	NpcAudio _npcAudio;
 	internal NpcAudio NpcAudio => IsMounted ? _npcAudio ??= new( this ) : HalfLife.NpcAudio.Empty;
