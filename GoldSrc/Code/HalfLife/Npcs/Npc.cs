@@ -230,6 +230,7 @@ public partial class Npc : BaseNpc
 
 	protected override void OnUpdate()
 	{
+		if ( _loaded && Health > 0 && ApplyPhotographedPose() ) return;
 
 		if ( ScriptedIdle is null && !_script.IsValid() ) base.OnUpdate();
 		if ( MapNavigation.IsValid() && Movement is NavigationLayer { MovementMode: NavigationLayer.MovementModes.Kinematic } )

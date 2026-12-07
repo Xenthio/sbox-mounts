@@ -98,6 +98,7 @@ public class Monster : MapEntity
 	{
 		if ( Npc is ConditionZeroDeletedScenes.CampaignMiniTurret turret ) turret.UsePower( null );
 		else if ( Npc is ConditionZeroDeletedScenes.CampaignGunship gunship ) gunship.StartFlight();
+		else if ( Npc is CryOfFear.BookSimon simon ) simon.Activate( activator );
 		else base.Trigger( activator );
 	}
 
@@ -105,6 +106,7 @@ public class Monster : MapEntity
 	{
 		if ( Npc is ConditionZeroDeletedScenes.CampaignMiniTurret turret ) turret.UsePower( true );
 		else if ( Npc is ConditionZeroDeletedScenes.CampaignGunship gunship ) gunship.StartFlight();
+		else if ( Npc is CryOfFear.BookSimon simon ) simon.Activate( activator );
 		else base.TurnOn( activator );
 	}
 
@@ -196,13 +198,13 @@ public class Monster : MapEntity
 		if ( target != "none" ) FireAnimationTarget( target );
 	}
 
-	internal void FireDeathTarget()
+	internal void FireDeathTarget( GameObject activator = null )
 	{
 		if ( string.IsNullOrEmpty( DeathTarget ) ) return;
 		var target = DeathTarget;
 		DeathTarget = null;
 		TriggerCondition = 0;
-		FireAnimationTarget( target );
+		FireAnimationTarget( target, activator );
 	}
 
 	internal void FireAnimationTarget( string name, GameObject activator = null )

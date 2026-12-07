@@ -29,13 +29,16 @@ public sealed partial class MapState
 		public Transform Transform { get; set; }
 		public bool ColliderEnabled { get; set; } = true;
 		public bool EquipmentSpawnChecked { get; set; }
-		public float? Health { get; set; }
-		public HalfLife.Npc.SavedScript Script { get; set; }
-		public HalfLife.Npc.SavedMagazine Magazine { get; set; }
 		public ConditionZeroDeletedScenes.TriggerSequence.SavedSequence Sequence { get; set; }
 		public ConditionZeroDeletedScenes.CampaignHostage.SavedEscort Escort { get; set; }
 		public ConditionZeroDeletedScenes.KeyValueChanger.SavedChanges CampaignChanges { get; set; }
 		public Monster.SavedCampaign CampaignActor { get; set; }
+		public CryOfFear.RandomSpawn.SavedGroup RandomSpawn { get; set; }
+		public CryOfFear.TimedSpawn.SavedSpawner TimedSpawn { get; set; }
+		public float? Health { get; set; }
+		public HalfLife.Npc.SavedScript Script { get; set; }
+		public HalfLife.Npc.SavedMagazine Magazine { get; set; }
+		public HalfLife.Npc.SavedPhotograph Photograph { get; set; }
 		public int? Count { get; set; }
 		public float? CounterValue { get; set; }
 		public float? ConveyorSpeed { get; set; }
@@ -50,12 +53,13 @@ public sealed partial class MapState
 		public BrushMover.SavedMove Move { get; set; }
 		public MonsterMaker.SavedMaker Maker { get; set; }
 		public PlatformBrush.SavedPlatform Platform { get; set; }
+		public CryOfFear.MapValve.SavedValve Valve { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
 		public PathNode.SavedPath Path { get; set; }
 	}
 
 	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script,
-		HalfLife.Npc.SavedMagazine Magazine = null );
+		HalfLife.Npc.SavedMagazine Magazine = null, HalfLife.Npc.SavedPhotograph Photograph = null );
 
 	private sealed class Snapshot
 	{
@@ -153,7 +157,7 @@ public sealed partial class MapState
 			if ( entity is Monster { Npc: ConditionZeroDeletedScenes.CampaignHostage { Rescued: true, NoAutoRemove: false } } ) continue;
 			if ( entity is Monster { FromPreviousMap: true } incoming && incoming.Npc.IsValid() )
 				data.IncomingActors.Add( new( incoming.GameObject.Serialize(), incoming.Npc.Health,
-					incoming.Npc.CaptureScript(), incoming.Npc.CaptureMagazine() ) );
+					incoming.Npc.CaptureScript(), incoming.Npc.CaptureMagazine(), incoming.Npc.CapturePhotograph() ) );
 			if ( entity.EntityIndex < 0 || entity.EntityIndex == _savingTrigger ) continue;
 			var entry = new SavedEntity
 			{
@@ -174,6 +178,8 @@ public sealed partial class MapState
 				case GameCounter counter: entry.CounterValue = counter.Count; break;
 				case CounterStrike.ArmouryPickup armoury: entry.Count = armoury.Count; break;
 				case HalfLife.PlayerEquip equip: entry.EquipmentSpawnChecked = equip.HasCheckedSpawn( player ); break;
+				case CryOfFear.RandomSpawn { IsCoordinator: true } coordinator: entry.RandomSpawn = coordinator.CaptureGroup(); break;
+				case CryOfFear.TimedSpawn spawner: entry.TimedSpawn = spawner.Capture(); break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
 				case Monster actor when actor.Npc.IsValid():
 					entry.Health = actor.Npc.Health;
@@ -181,10 +187,12 @@ public sealed partial class MapState
 					entry.Magazine = actor.Npc.CaptureMagazine();
 					entry.CampaignActor = actor.CaptureCampaign();
 					if ( actor.Npc is ConditionZeroDeletedScenes.CampaignHostage hostage ) entry.Escort = hostage.CaptureEscort( player );
+					entry.Photograph = actor.Npc.CapturePhotograph();
 					break;
 				case MonsterMaker maker: entry.Maker = maker.CaptureMaker(); break;
 				case MomentaryDoor door: entry.Door = door.CaptureDoor(); break;
 				case MomentaryRotButton button: entry.Wheel = button.CaptureButton(); break;
+				case CryOfFear.MapValve valve: entry.Valve = valve.CaptureValve(); break;
 				case BrushMover mover: entry.Move = mover.CaptureMove(); break;
 				case PlatformBrush platform when platform is not TrackChange: entry.Platform = platform.CapturePlatform(); break;
 				case TrackTrain train: entry.Train = train.CaptureTrain(); break;
@@ -228,6 +236,7 @@ public sealed partial class MapState
 			Entities.Add( actor );
 			actor.Npc.Health = saved.Health;
 			actor.Npc.RestoreMagazine( saved.Magazine );
+			actor.Npc.RestorePhotograph( saved.Photograph );
 			actor.Npc.RestoreScript( saved.Script, this, player );
 		}
 		foreach ( var entity in Entities.ToArray() )
@@ -248,11 +257,15 @@ public sealed partial class MapState
 				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
 				case CounterStrike.ArmouryPickup armoury when entry.Count.HasValue: armoury.Count = entry.Count.Value; break;
 				case HalfLife.PlayerEquip equip when entry.EquipmentSpawnChecked: equip.MarkSpawnChecked( player ); break;
+				case CryOfFear.RandomSpawn coordinator when entry.RandomSpawn is not null: coordinator.RestoreGroup( entry.RandomSpawn ); break;
+				case CryOfFear.TimedSpawn spawner when entry.TimedSpawn is not null: spawner.Restore( entry.TimedSpawn ); break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
+				case CryOfFear.MapValve valve when entry.Valve is not null: valve.RestoreValve( entry.Valve ); break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
 					actor.Npc.Health = entry.Health.Value;
 					actor.Npc.RestoreMagazine( entry.Magazine );
 					if ( actor.Npc is ConditionZeroDeletedScenes.CampaignHostage hostage ) hostage.RestoreEscort( entry.Escort, player );
+					actor.Npc.RestorePhotograph( entry.Photograph );
 					actor.WorldTransform = entry.Transform;
 					actor.RestoreCampaign( entry.CampaignActor );
 					if ( entry.Script is {} script ) actor.Npc.RestoreScript( script, this, player );

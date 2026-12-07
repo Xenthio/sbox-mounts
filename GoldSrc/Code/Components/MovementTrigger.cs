@@ -13,6 +13,8 @@ public sealed class MovementTrigger : MapEntity, Component.ITriggerListener
 	[Property] public TriggerKind Kind { get; set; }
 	[Property] public bool NoClients { get; set; }
 	[Property] public bool AllowMonsters { get; set; }
+	[Property] public bool HostPlayerTeleport { get; set; }
+	[Property] public bool RemoveAfterTouch { get; set; }
 	[Property] public float Gravity { get; set; } = 1f;
 
 	private Collider _collider;
@@ -37,7 +39,7 @@ public sealed class MovementTrigger : MapEntity, Component.ITriggerListener
 
 	internal void Touch( GameObject other )
 	{
-		if ( !CanTrigger || !other.IsValid() ) return;
+		if ( !CanTrigger || !other.IsValid() || (HostPlayerTeleport && !Networking.IsHost) ) return;
 		var player = other.GetComponentInParent<PlayerController>();
 		if ( Kind == TriggerKind.Gravity )
 		{
@@ -54,10 +56,16 @@ public sealed class MovementTrigger : MapEntity, Component.ITriggerListener
 			if ( !_missingDestination )
 				Log.Trace( $"GoldSrc: teleport destination '{Target}' was not found." );
 			_missingDestination = true;
+			if ( RemoveAfterTouch ) Kill();
 			return;
 		}
 		_missingDestination = false;
-		Teleport( subject, destination.WorldTransform );
+		if ( HostPlayerTeleport && player.IsValid() )
+			TeleportFromHost( player, destination.WorldTransform );
+		else
+			Teleport( subject, destination.WorldTransform );
+
+		if ( RemoveAfterTouch ) Kill();
 	}
 
 	internal static void TeleportFromHost( PlayerController player, Transform destination )

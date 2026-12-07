@@ -38,6 +38,14 @@ public sealed partial class MapState : Component, Component.IDamageable.IEvents
 		}
 	}
 
+	void Component.IDamageable.IEvents.OnDying( Component.IDamageable.DyingEvent death )
+	{
+		if ( !Networking.IsHost || death.Cancelled ||
+			death.Victim.GetComponent<CryOfFear.WheelchairDrive>( true ) is not { Riding: true } chair ||
+			chair.Scenario != this ) return;
+		if ( CryOfFear.WheelchairDrive.TryLoadModel( out _, out _ ) ) death.CreateRagdoll = false;
+	}
+
 	void Component.IDamageable.IEvents.OnDied( Component.IDamageable.DeathEvent death )
 	{
 		if ( !Networking.IsHost ) return;
@@ -48,6 +56,10 @@ public sealed partial class MapState : Component, Component.IDamageable.IEvents
 				wreck.SetCrashTarget( this, actor.DeathTarget );
 			else actor.FireDeathTarget();
 		}
+		var chair = death.Victim.GetComponent<CryOfFear.WheelchairDrive>( true );
+		if ( chair is { DeathHandled: true } ) return;
+		if ( chair is { Riding: true } && chair.Scenario.IsValid() &&
+			(chair.Scenario != this || chair.TryLeaveDeathPose( this )) ) return;
 		if ( death.Victim.GetComponent<PlayerController>( true ) is { IsProxy: false } ) LoadCheckpoint();
 	}
 

@@ -364,9 +364,71 @@ public class DayOfDefeatMount : GameMount
 
 public partial class CryOfFearMount : GameMount
 {
+	internal override bool IsLoopingSound( string path ) => path is
+		"sound/weapons/tmp/tmp_shoot_loop.wav" or "sound/weapons/mp5/mp5_shoot_loop.wav";
+
 	internal override bool IsPlayerStart( string name ) => name is "cof_coop_spawn1" or "cof_coop_spawn2" or "cof_coop_spawn3" or "cof_coop_spawn4";
 	public override string Ident => "cof";
 	public override string Title => "Cry of Fear";
 	public override long AppId => 223710;
 	public override IReadOnlyList<string> GameDirs => ["cryoffear"];
+
+	string _textLanguage;
+	string[] _phoneMessages = [];
+	string[] _subtitles = [];
+
+	internal string GetPhoneMessage( int screen )
+	{
+		LoadLocalizedText();
+		return LineAt( _phoneMessages, screen )?.Trim( '"' );
+	}
+
+	internal string GetSubtitle( int number )
+	{
+		LoadLocalizedText();
+		return LineAt( _subtitles, number - 1 )?.TrimEnd( '*' );
+	}
+
+	static string LineAt( string[] lines, int index ) =>
+		index >= 0 && index < lines.Length ? lines[index].Trim() : null;
+
+	void LoadLocalizedText()
+	{
+		var language = Game.Language.SelectedCode;
+		if ( _textLanguage == language ) return;
+
+		var folder = language switch
+		{
+			"nl" => "dutch",
+			"fr" => "french",
+			"de" => "german",
+			"nb" or "nn" or "no" => "norwegian",
+			"es" => "spanish",
+			"sv" => "swedish",
+			_ => null
+		};
+		_phoneMessages = ReadLocalizedLines( folder, "phone_messages.txt" );
+		_subtitles = ReadLocalizedLines( folder, "subtitles.txt" );
+		_textLanguage = language;
+	}
+
+	string[] ReadLocalizedLines( string folder, string file )
+	{
+		var path = (folder is null ? null : FindFile( $"txtfiles/languages/{folder}/{file}" ))
+			?? FindFile( $"txtfiles/{file}" );
+		if ( path is null ) return [];
+
+		var source = FileSystem.ReadAllText( path );
+		if ( source.Contains( '\uFFFD' ) )
+			source = System.Text.Encoding.Latin1.GetString( FileSystem.ReadAllBytes( path ) );
+		return source.Split( '\n' );
+	}
+
+	protected override Task Mount( MountContext context )
+	{
+		CryOfFear.PortableLight.MountCookies( this, context );
+		CryOfFear.CampaignArt.Mount( this, context, "gfx/vgui/boss" );
+		CryOfFear.CampaignArt.Mount( this, context, "gfx/vgui/items", recursive: true );
+		return base.Mount( context );
+	}
 }
