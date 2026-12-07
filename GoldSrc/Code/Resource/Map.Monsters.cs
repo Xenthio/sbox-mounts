@@ -160,6 +160,25 @@ partial class MapBuilder
 		return true;
 	}
 
+	private bool TrySpawnTripmine( Entity entity )
+	{
+		if ( Host.GetByPath( $"mount://{Host.Ident}/entities/items/weapon_tripmine.prefab" ) is not WeaponPickupLoader ) return false;
+		var mine = PlacedCharge.CreateMine( new Transform( entity.Origin, entity.Rotation ), Host );
+		if ( !mine.IsValid() ) return false;
+		var go = mine.GameObject;
+		go.Name = EntityName( entity );
+		mine.MineArmTime = (entity.SpawnFlags & 1) != 0 ? 1 : 2.5f;
+		mine.FindMineSupport = true;
+		if ( !string.IsNullOrEmpty( entity.TargetName ) )
+		{
+			var marker = go.AddComponent<Relay>();
+			marker.TargetName = entity.TargetName;
+			RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+		}
+		go.Enabled = true;
+		return true;
+	}
+
 	private void SpawnMonster( GameObject go, Entity entity )
 	{
 		var model = LoadMountedModel( MonsterModel( entity ) );

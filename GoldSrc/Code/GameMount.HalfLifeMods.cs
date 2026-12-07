@@ -5,12 +5,13 @@ public abstract class HalfLifeModMount : HalfLifeMount
 {
 	internal override int GrenadeAmmoCapacity => 999;
 	public override long AppId => 70;
-	public override IReadOnlyList<string> GameDirs => [Ident, "valve"];
+	protected virtual string ModDirectory => Ident;
+	public override IReadOnlyList<string> GameDirs => [ModDirectory, "valve"];
 
 	protected override void Initialize( InitializeContext context )
 	{
 		base.Initialize( context );
-		IsInstalled = FileSystem?.DirectoryExists( Ident ) == true;
+		IsInstalled = FileSystem?.DirectoryExists( ModDirectory ) == true;
 	}
 }
 
@@ -63,4 +64,10 @@ public sealed class ScientistSlaughterhouseMount : HalfLifeModMount
 	}
 
 	internal override bool IsLoopingSound( string path ) => path == "sound/ambience/screammachine.wav";
+}
+
+public sealed class CrackLifeMount : HalfLifeModMount
+{
+	public override string Ident => "cracklife";
+	public override string Title => "Crack-Life";
 }

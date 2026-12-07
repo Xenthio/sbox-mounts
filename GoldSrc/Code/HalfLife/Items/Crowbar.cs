@@ -18,6 +18,7 @@ public abstract class ClassicCrowbar : CrowbarWeapon
 
 	internal virtual string MeleeSample => "cbar";
 	internal virtual float HitDelay => 0.25f;
+	internal virtual float? HandleSwingHit( SceneTraceResult hit ) => null;
 	internal virtual float SwingDamage( GameObject target, bool fresh ) => SwingDamage( fresh );
 	internal virtual float SwingDamage( bool fresh ) => Networking.MaxPlayers > 1 ? 25 : Ballistics.Damage * (fresh ? 1 : 0.5f);
 
@@ -37,10 +38,15 @@ public abstract class ClassicCrowbar : CrowbarWeapon
 		var hit = TraceSwing( AimRay );
 		if ( hit.Hit )
 		{
-			var damage = SwingDamage( hit.GameObject, _fullDamageAt <= 0 );
-			ShootBullet( hit, damage, 0, hitboxTags: false );
-			SetNextPrimaryFire( HitDelay );
-			_fullDamageAt = HitDelay + 1;
+			var actionDelay = HandleSwingHit( hit );
+			if ( actionDelay is null )
+			{
+				var damage = SwingDamage( hit.GameObject, _fullDamageAt <= 0 );
+				ShootBullet( hit, damage, 0, hitboxTags: false );
+			}
+			var delay = actionDelay ?? HitDelay;
+			SetNextPrimaryFire( delay );
+			_fullDamageAt = delay + 1;
 		}
 		else if ( first )
 		{
