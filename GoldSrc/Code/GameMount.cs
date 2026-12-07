@@ -197,7 +197,18 @@ public abstract partial class GameMount : BaseGameMount
 
 		MountSurfaces( context );
 		MountDecals( context );
-		registry?.Mount( context, gameplayModels, originalModels );
+		if ( registry?.HasEntries == true )
+		{
+			foreach ( var relativePath in SharedNpcModels )
+			{
+				if ( gameplayModels.ContainsKey( relativePath ) || registry.FindModel( relativePath ) is not { } npc ||
+					FindFallbackFile( relativePath ) is not { } path ) continue;
+
+				context.Add( ResourceType.Model, path, new ModelLoader( path, true, npc ) );
+				gameplayModels.Add( relativePath, path );
+			}
+			registry.Mount( context, gameplayModels, originalModels );
+		}
 		if ( weapons.Length > 0 )
 			MountWeapons( context, gameplayModels, weapons );
 		MountGameEntities( context, gameplayModels );
@@ -251,6 +262,45 @@ public class ConditionZeroMount : CounterStrikeGameMount
 	public override string Title => "Counter-Strike: Condition Zero";
 	public override long AppId => 80;
 	public override IReadOnlyList<string> GameDirs => ["czero_hd", "czero", "cstrike"];
+}
+
+public class ConditionZeroDeletedScenesMount : GameMount
+{
+	static readonly string[] SharedEffectSprites = ["sprites/smoke.spr", "sprites/steam1.spr", "sprites/WXplo1.spr", "sprites/bubble.spr", "sprites/rope.spr", "sprites/laserbeam.spr", "sprites/fexplo.spr"];
+	static readonly string[] SharedEffectModels =
+		[PlacedCharge.TripmineModel, ConditionZeroDeletedScenes.CampaignGunship.RocketModel, ConditionZeroDeletedScenes.CampaignGunship.CrashDebrisModel];
+
+	ConditionZeroDeletedScenes.CampaignSequences _sequences;
+	internal ConditionZeroDeletedScenes.CampaignSequences Sequences => _sequences ??= new( this );
+
+	protected override void Shutdown()
+	{
+		_sequences = null;
+		base.Shutdown();
+	}
+
+	public override string Ident => "czeror";
+	public override string Title => "Counter-Strike: Condition Zero Deleted Scenes";
+	public override long AppId => 100;
+	public override IReadOnlyList<string> GameDirs => ["czeror"];
+	protected override IReadOnlyList<string> SharedNpcModels => [ConditionZeroDeletedScenes.CampaignMiniTurret.Model];
+
+	protected override Task Mount( MountContext context )
+	{
+		foreach ( var relativePath in SharedEffectModels )
+			if ( FindFile( relativePath ) is { } path && path.StartsWith( "valve/", StringComparison.Ordinal ) )
+				context.Add( ResourceType.Model, path, new ModelLoader( path, true ) );
+		return base.Mount( context );
+	}
+
+	protected override string FindFallbackFile( string relativePath )
+	{
+		var shared = SharedEffectSprites.Concat( SharedNpcModels ).Concat( SharedEffectModels )
+			.FirstOrDefault( path => path.Equals( relativePath, StringComparison.OrdinalIgnoreCase ) );
+		if ( shared is null ) return null;
+		var path = $"valve/{shared}";
+		return FileSystem.FileExists( path ) ? path : null;
+	}
 }
 
 public class RicochetMount : GameMount

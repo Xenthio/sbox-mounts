@@ -129,7 +129,9 @@ public partial class PlacedCharge : MapEntity, Component.IDamageable, Component.
 
 	void TriggerMine()
 	{
+		if ( _detonateAt.HasValue ) return;
 		StopChargeSound();
+		OnMineTriggered();
 		_detonateAt = Game.Random.Float( 0.1f, 0.3f );
 	}
 

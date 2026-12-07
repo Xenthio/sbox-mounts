@@ -5,6 +5,8 @@ namespace GoldSrc.HalfLife;
 
 public partial class PlacedCharge
 {
+	internal const string TripmineModel = "models/v_tripmine.mdl";
+
 	TimeUntil _arm, _nextCheck;
 	TimeUntil? _detonateAt;
 	float _mineHealth = 1;
@@ -20,7 +22,7 @@ public partial class PlacedCharge
 	[Property] public float MineArmTime { get; set; } = 2.5f;
 	[Property] public bool FindMineSupport { get; set; }
 
-	internal static bool Attach( PlayerController player, SceneTraceResult hit, GameMount mount ) =>
+	internal static bool Attach( PlayerController player, SceneTraceResult hit, GameMount mount = null ) =>
 		Attach<PlacedCharge>( player, hit, mount );
 
 	internal static bool Attach<T>( PlayerController player, SceneTraceResult hit, GameMount mount ) where T : PlacedCharge, new()
@@ -52,9 +54,9 @@ public partial class PlacedCharge
 
 	internal static PlacedCharge CreateMine( Transform transform, GameMount mount ) => CreateMine<PlacedCharge>( transform, mount );
 
-	static T CreateMine<T>( Transform transform, GameMount mount ) where T : PlacedCharge, new()
+	internal static T CreateMine<T>( Transform transform, GameMount mount ) where T : PlacedCharge, new()
 	{
-		var path = mount is null ? "valve/models/v_tripmine.mdl" : mount.FindMountPath( "models/v_tripmine.mdl" );
+		var path = mount is null ? "valve/models/v_tripmine.mdl" : mount.FindMountPath( TripmineModel );
 		if ( path is null ) return null;
 		var model = Model.Load( $"mount://{mount?.Ident ?? "hl1"}/{path}.vmdl" );
 		if ( !model.IsValid() || model.IsError ) return null;
@@ -92,12 +94,15 @@ public partial class PlacedCharge
 
 	GameMount MineMount => EffectsMount ?? Sandbox.Mounting.Directory.Get( "hl1" ) as GameMount;
 	internal virtual bool HasTripBeam => true;
+	internal virtual bool PlayArmingSounds => true;
+	internal virtual (float Width, Color Tint) TripBeamStyle => (MineMount?.TripmineBeam.Width ?? 1, new Color32( 0, 214, 198, 64 ));
+	internal virtual void OnMineTriggered() { }
 	protected bool IsMineArmed => Armed;
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	void PlayMineSound( bool armed )
 	{
-		if ( Application.IsDedicatedServer || MineMount is not { } mount ) return;
+		if ( !PlayArmingSounds || Application.IsDedicatedServer || MineMount is not { } mount ) return;
 		_chargeSound?.Stop();
 		var audio = mount.NpcAudio;
 		if ( armed ) NpcAudio.Play( audio.Find( "weapons/mine_activate.wav" ), WorldPosition, 0.5f, 0.75f );
@@ -190,9 +195,10 @@ public partial class PlacedCharge
 		var end = WorldPosition + WorldRotation.Forward * (2048 * BeamFraction);
 		_beam.VectorPoints = [WorldPosition, end];
 		var mount = MineMount;
-		var (sprite, width, startGlow, endGlow) = mount?.TripmineBeam ?? ("laserbeam", 1, null, null);
+		var (sprite, _, startGlow, endGlow) = mount?.TripmineBeam ?? ("laserbeam", 1, null, null);
+		var (width, tint) = TripBeamStyle;
 		_beam.Width = width;
-		_beam.Color = new Color( 0, 214f / 255, 198f / 255, 64f / 255 );
+		_beam.Color = tint;
 		if ( mount is not null )
 		{
 			_beam.Texturing = TrailTextureConfig.Default with { Material = mount.GetTrailMaterial( sprite ), Scroll = 255f / 128 };

@@ -49,7 +49,7 @@ internal sealed class StudioSequenceEvents
 					npc.GetComponent<Maps.Monster>()?.FireAnimationTarget( e.Options );
 				break;
 			case 1004:
-				NpcAudio.Play( audio.Find( e.Options ), position, attenuation: GoldSrcSoundEvents.Idle );
+				NpcAudio.Play( audio.Find( npc?.SequenceSoundSample( e.Options ) ?? e.Options ), position, attenuation: GoldSrcSoundEvents.Idle );
 				break;
 			case 1008:
 				if ( npc is TalkingNpc speaker )
@@ -106,7 +106,7 @@ internal sealed class StudioSequenceEvents
 	{
 		var index = System.Math.Max( 0, type % 10 ) % 3;
 		var sprite = mount?.GetIndexedSprite( $"muzzleflash{index + 1}" );
-		if ( sprite is null && mount is not HalfLifeMount )
+		if ( sprite is null && mount.Ident != "hl1" )
 			sprite = mount.GetIndexedSprite( "muzzleflash4" );
 		if ( sprite is null ) return;
 		var texture = sprite.Animations[0].Frames[0].Texture;
