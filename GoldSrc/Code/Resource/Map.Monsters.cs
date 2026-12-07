@@ -100,10 +100,7 @@ partial class MapBuilder
 			npc.ApplyMapProperties( entity );
 			if ( go.GetComponent<SvenCoop.RevivableNpc>( true ) is { } revival )
 				revival.Allowed = entity.GetInt( "is_not_revivable" ) == 0;
-			if ( npc is CryOfFear.Watro watro ) watro.WaterSurface = WatroWaterSurface( bsp, entity.Origin );
-			if ( npc is CryOfFear.Carcass carcass )
-				carcass.Waypoints = bsp.Entities.Where( marker => marker.ClassName == "info_roofboss_target" )
-					.Select( marker => marker.Origin ).ToArray();
+			Host.ConfigureMapNpc( npc, entity, bsp );
 		}
 		else if ( go.GetComponent<ConditionZeroDeletedScenes.CampaignRepel>( true ) is { } rappel )
 		{
@@ -166,23 +163,6 @@ partial class MapBuilder
 		return true;
 	}
 
-	private static float? WatroWaterSurface( BspFile bsp, Vector3 position )
-	{
-		float? height = null;
-		foreach ( var entity in bsp.Entities )
-		{
-			if ( entity.ClassName != "func_water" || entity.GetInt( "skin" ) != -3 ||
-				entity.BrushModelIndex <= 0 || entity.BrushModelIndex >= bsp.Models.Length ) continue;
-			var brush = bsp.Models[entity.BrushModelIndex];
-			var mins = brush.Mins + entity.Origin;
-			var maxs = brush.Maxs + entity.Origin;
-			if ( position.x < mins.x || position.x > maxs.x || position.y < mins.y || position.y > maxs.y ||
-				position.z < mins.z || position.z > maxs.z + 128 ) continue;
-			if ( height is null || maxs.z > height.Value ) height = maxs.z;
-		}
-		return height;
-	}
-
 	private void SpawnMonster( BspFile bsp, GameObject go, Entity entity )
 	{
 		var model = LoadMountedModel( MonsterModel( entity ) );
@@ -195,14 +175,7 @@ partial class MapBuilder
 
 		RegisterMonster( go, entity, renderer, null );
 
-		var health = entity.GetFloat( "health" );
-		if ( Host is CryOfFearMount && entity.ClassName == "monster_generic" && health > 0 &&
-			!string.IsNullOrEmpty( entity.TargetName ) && bsp.Entities.Any( actor =>
-				(actor.ClassName is "monster_booksimon" or "monster_booksimonsledgehammer") && actor.GetString( "message" ) == entity.TargetName ) )
-		{
-			var pool = go.AddComponent<CryOfFear.BookSimonHealth>();
-			pool.MaximumHealth = pool.Health = health;
-		}
+		Host.ConfigureMapMonster( go, entity, bsp );
 	}
 
 	private void RegisterMonster( GameObject go, Entity entity, SkinnedModelRenderer renderer, Npc npc )

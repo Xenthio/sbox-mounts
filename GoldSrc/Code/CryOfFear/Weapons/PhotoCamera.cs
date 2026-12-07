@@ -144,7 +144,7 @@ public sealed class PhotoCamera : StudioWeapon
 		foreach ( var spot in Scene.GetAllComponents<PhotoSpot>().ToArray() )
 			if ( spot.IsValid() ) spot.Photograph( hit.EndPosition, Owner );
 		foreach ( var npc in Scene.GetAllComponents<Npc>() )
-			if ( (npc.GameObject.GetBounds().ClosestPoint( hit.EndPosition ) - hit.EndPosition).LengthSquared <=
+			if ( npc.Definition?.Mount == Definition.Mount && (npc.GameObject.GetBounds().ClosestPoint( hit.EndPosition ) - hit.EndPosition).LengthSquared <=
 				FocusedFlashRadius * FocusedFlashRadius )
 				npc.Photograph();
 	}
@@ -154,6 +154,7 @@ public sealed class PhotoCamera : StudioWeapon
 		var forward = eye.Forward.WithZ( 0 ).Normal;
 		foreach ( var npc in Scene.GetAllComponents<Npc>() )
 		{
+			if ( npc.Definition?.Mount != Definition.Mount ) continue;
 			var target = npc.GameObject.GetBounds().Center;
 			var offset = target - eye.Position;
 			if ( offset.LengthSquared > WideFlashDistance * WideFlashDistance ||

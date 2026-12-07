@@ -35,6 +35,9 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual void ConfigureWater( GameObject world ) { }
 	internal virtual void ConfigurePlayerStarts( List<SpawnPoint> starts ) { }
 	internal virtual bool IsPlayerStart( string name ) => false;
+	internal virtual string GetWeaponArtwork( string className ) => null;
+	internal virtual void ConfigureMapNpc( Npc npc, Bsp.Entity entity, Bsp.BspFile bsp ) { }
+	internal virtual void ConfigureMapMonster( GameObject go, Bsp.Entity entity, Bsp.BspFile bsp ) { }
 	internal virtual string GetWeaponHudManifest( string className ) => className;
 
 	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
