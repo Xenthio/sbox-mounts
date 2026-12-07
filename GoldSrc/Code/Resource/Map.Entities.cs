@@ -86,9 +86,6 @@ partial class MapBuilder
 			case "info_node_air":
 				_mapState.AirNodes.Add( entity.Origin );
 				return;
-			case "info_node_air":
-				_mapState.AirNodes.Add( entity.Origin );
-				return;
 
 			case "infodecal":
 				_authoredDecals.Add( entity );

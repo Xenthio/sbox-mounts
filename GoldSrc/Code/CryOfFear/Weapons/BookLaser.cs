@@ -50,7 +50,7 @@ public sealed class BookLaser : BulletWeapon
 
 		_firing = true;
 		_nextPulse = PulseInterval;
-		GroundShake.Emit( Scene, Owner.EyePosition, 5, 0.5f, 0.2f, 25 );
+		ScreenEffects.Shake( Scene, Owner.EyePosition, 5, 0.5f, 0.2f, 25 );
 		ShowStream( true );
 	}
 

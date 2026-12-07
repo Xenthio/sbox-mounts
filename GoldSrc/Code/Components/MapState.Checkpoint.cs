@@ -128,11 +128,6 @@ public sealed partial class MapState
 		finally { _loading = false; }
 	}
 
-	void Component.IDamageable.IEvents.OnDied( Component.IDamageable.DeathEvent death )
-	{
-		if ( Networking.IsHost && death.Victim.GetComponent<PlayerController>( true ) is { IsProxy: false } ) LoadCheckpoint();
-	}
-
 	internal string CaptureCheckpoint( bool transition = false )
 	{
 		if ( _transitionSnapshot is not null ) return _transitionSnapshot;
@@ -177,8 +172,6 @@ public sealed partial class MapState
 				case CryOfFear.RandomSpawn { IsCoordinator: true } coordinator: entry.RandomSpawn = coordinator.CaptureGroup(); break;
 				case CryOfFear.TimedSpawn spawner: entry.TimedSpawn = spawner.Capture(); break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
-				case Counter counter: entry.Count = counter.Remaining; break;
-				case GameCounter counter: entry.CounterValue = counter.Count; break;
 				case Monster actor when actor.Npc.IsValid():
 					entry.Health = actor.Npc.Health;
 					entry.Script = actor.Npc.CaptureScript();
@@ -253,8 +246,6 @@ public sealed partial class MapState
 				case CryOfFear.TimedSpawn spawner when entry.TimedSpawn is not null: spawner.Restore( entry.TimedSpawn ); break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
 				case CryOfFear.MapValve valve when entry.Valve is not null: valve.RestoreValve( entry.Valve ); break;
-				case Counter counter when entry.Count.HasValue: counter.Remaining = entry.Count.Value; break;
-				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
 					actor.Npc.Health = entry.Health.Value;
 					actor.Npc.RestoreMagazine( entry.Magazine );
