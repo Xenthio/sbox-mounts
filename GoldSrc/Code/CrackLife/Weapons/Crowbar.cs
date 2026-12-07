@@ -6,6 +6,10 @@ namespace GoldSrc.CrackLife;
 [WeaponPickup( "crowbar", null, 0, WeaponBucket.Melee, 0, Mount = "cracklife" )]
 public sealed class Crowbar : CrackLifeCrowbar;
 
+[Title( "Crowbar" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "crowbar", null, 0, WeaponBucket.Melee, 0, Mount = "clcampaign" )]
+public sealed class CampaignCrowbar : CrackLifeCrowbar;
+
 [Hide]
 public abstract class CrackLifeCrowbar : ClassicCrowbar
 {

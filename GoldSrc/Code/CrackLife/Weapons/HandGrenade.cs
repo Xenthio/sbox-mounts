@@ -6,6 +6,10 @@ namespace GoldSrc.CrackLife;
 [WeaponPickup( "grenade", "grenades", 10, WeaponBucket.Explosive, 1, ClassName = "handgrenade", SelectionBucket = 4, Weight = 5, Mount = "cracklife" )]
 public sealed class HandGrenade : CrackLifeHandGrenade;
 
+[Title( "Hand Grenade" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "grenade", "grenades", 60, WeaponBucket.Explosive, 1, ClassName = "handgrenade", SelectionBucket = 4, Weight = 5, Mount = "clcampaign" )]
+public sealed class CampaignHandGrenade : CrackLifeHandGrenade;
+
 [Hide]
 public abstract class CrackLifeHandGrenade : ClassicHandGrenade
 {

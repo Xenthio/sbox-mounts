@@ -6,6 +6,10 @@ namespace GoldSrc.CrackLife;
 [WeaponPickup( "squeak", "snarks", 15, WeaponBucket.Explosive, 4, ClassName = "snark", PickupModel = "w_sqknest", SelectionBucket = 4, Weight = 5, Mount = "cracklife" )]
 public sealed class SnarkWeapon : CrackLifeSnarkWeapon;
 
+[Title( "Snarks" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "squeak", "snarks", 15, WeaponBucket.Explosive, 4, ClassName = "snark", PickupModel = "w_sqknest", SelectionBucket = 4, Weight = 5, Mount = "clcampaign" )]
+public sealed class CampaignSnarkWeapon : CrackLifeSnarkWeapon;
+
 [Hide]
 public abstract class CrackLifeSnarkWeapon : ClassicSnarkWeapon
 {
@@ -17,3 +21,8 @@ public abstract class CrackLifeSnarkWeapon : ClassicSnarkWeapon
 [NpcDefinition( "monster_snark", "w_squeak", MonsterClass.AlienWeapon, 2, 4, 8, 300, Mount = "cracklife",
 	ShowInSpawnMenu = false, Movement = NpcMovement.Bouncing, Damage = 10, IdleSequence = "run", Blood = BloodColor.Yellow )]
 public sealed class Snark : ClassicSnark;
+
+[Title( "Snark" ), Category( "Crack-Life: Campaign Mode" )]
+[NpcDefinition( "monster_snark", "w_squeak", MonsterClass.AlienWeapon, 2, 4, 8, 300, Mount = "clcampaign",
+	ShowInSpawnMenu = false, Movement = NpcMovement.Bouncing, Damage = 10, IdleSequence = "run", Blood = BloodColor.Yellow )]
+public sealed class CampaignSnark : ClassicSnark;

@@ -9,6 +9,13 @@ public sealed class Shotgun : CrackLifeShotgun
 	internal override float PelletDamage => 5;
 }
 
+[Title( "Shotgun" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "shotgun", "buckshot", 200, WeaponBucket.ShotgunOrPrecision, 1, SelectionBucket = 2, Weight = 15, Mount = "clcampaign" )]
+public sealed class CampaignShotgun : CrackLifeShotgun
+{
+	internal override float PelletDamage => CampaignBuckshotDamage;
+}
+
 [Hide]
 public abstract class CrackLifeShotgun : PumpShotgun
 {

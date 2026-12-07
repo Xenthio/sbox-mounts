@@ -9,6 +9,13 @@ public sealed class Revolver : CrackLifeRevolver
 	internal override float ShotDamage => 30000;
 }
 
+[Title( ".357 Magnum" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "357", "357", 36, WeaponBucket.Sidearm, 1, SelectionBucket = 1, Weight = 15, Mount = "clcampaign" )]
+public sealed class CampaignRevolver : CrackLifeRevolver
+{
+	internal override float ShotDamage => 350;
+}
+
 [Hide]
 public abstract class CrackLifeRevolver : ClassicRevolver
 {

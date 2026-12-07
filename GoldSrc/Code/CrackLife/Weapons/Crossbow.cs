@@ -6,6 +6,21 @@ namespace GoldSrc.CrackLife;
 [WeaponPickup( "crossbow", "bolts", 50, WeaponBucket.ShotgunOrPrecision, 2, SelectionBucket = 2, Weight = 10, Mount = "cracklife" )]
 public sealed class Crossbow : CrackLifeCrossbow;
 
+[Title( "Crossbow" ), Category( "Crack-Life: Campaign Mode" )]
+[WeaponPickup( "crossbow", "bolts", 500, WeaponBucket.ShotgunOrPrecision, 2, SelectionBucket = 2, Weight = 10, Mount = "clcampaign" )]
+public sealed class CampaignCrossbow : CrackLifeCrossbow
+{
+	internal override void Configure()
+	{
+		base.Configure();
+		ClipMaxSize = 50;
+		PrimaryDelay = 0.075f;
+	}
+
+	// The original still passes the stock five-round size to its reload check.
+	public override bool CanReload() => Clip1 != 5 && base.CanReload();
+}
+
 [Hide]
 public abstract class CrackLifeCrossbow : ClassicCrossbow
 {
