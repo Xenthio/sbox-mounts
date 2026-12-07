@@ -25,7 +25,7 @@ public sealed class Baby : RushingMeleeNpc
 		Body = 1;
 		ApplyAppearance( Renderer.Model );
 		EmitSound( "baby/b_attack", WorldPosition, pitch: VoicePitch, speaker: this );
-		BloodEffects.Stream( Definition.Blood, position, GetVelocity( GameObject ), 120, Definition.Mount );
+		BloodEffects.Stream( (int)Definition.Blood, position, GetVelocity( GameObject ), 120, Definition.Mount );
 
 		foreach ( var player in Scene.GetAllComponents<PlayerController>().ToArray() )
 		{
