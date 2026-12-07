@@ -33,6 +33,7 @@ public abstract partial class GameMount : BaseGameMount
 	internal virtual void ConfigureWater( GameObject world ) { }
 	internal virtual void ConfigurePlayerStarts( List<SpawnPoint> starts ) { }
 	internal virtual bool IsPlayerStart( string name ) => false;
+	internal virtual string GetWeaponHudManifest( string className ) => className;
 
 	internal BaseFileSystem FileSystem { get; private set; }
 
@@ -239,7 +240,7 @@ public class RicochetMount : GameMount
 	public override IReadOnlyList<string> GameDirs => ["ricochet_hd", "ricochet"];
 }
 
-public class TeamFortressClassicMount : GameMount
+public partial class TeamFortressClassicMount : GameMount
 {
 	internal override bool IsPlayerStart( string name ) => name is "info_player_teamspawn" or "i_p_t";
 	public override string Ident => "tfc";
