@@ -8,6 +8,8 @@ public sealed class SnarkWeapon : ClassicSnarkWeapon;
 public abstract class ClassicSnarkWeapon : ProjectileWeapon
 {
 	TimeUntil? _redraw;
+	internal virtual string CreaturePrefab => $"mount://{Definition.Mount}/entities/npcs/monster_snark.prefab";
+	internal virtual float RedrawDelay => 1;
 	internal override string DeploySequence => "up";
 	internal override (string Name, float? Delay) IdleAnimation => Game.Random.Float( 0, 1 ) switch
 	{
@@ -37,7 +39,7 @@ public abstract class ClassicSnarkWeapon : ProjectileWeapon
 
 	internal override bool Release( Ray ray )
 	{
-		var prefab = GameObject.GetPrefab( $"mount://{Definition.Mount}/entities/npcs/monster_snark.prefab" );
+		var prefab = GameObject.GetPrefab( CreaturePrefab );
 		if ( !prefab.IsValid() || !TryAimThrow( ray, out var position, out var forward ) ) return false;
 		var snark = prefab.Clone( new Transform( position, Rotation.LookAt( ray.Forward ) ), startEnabled: false ).GetComponent<ClassicSnark>( true );
 		snark.Thrower = Owner.GameObject;
@@ -47,7 +49,7 @@ public abstract class ClassicSnarkWeapon : ProjectileWeapon
 		return true;
 	}
 
-	protected void QueueRedraw() => _redraw = 1;
+	protected void QueueRedraw() => _redraw = RedrawDelay;
 
 	internal virtual bool TryAimThrow( Ray ray, out Vector3 position, out Vector3 forward )
 	{
@@ -64,10 +66,10 @@ public abstract class ClassicSnarkWeapon : ProjectileWeapon
 		return !clearance.StartedSolid && clearance.Fraction > 0;
 	}
 
-	protected bool TryAimLegacyThrow( Ray ray, out Vector3 position, out Vector3 forward )
+	protected bool TryAimLegacyThrow( Ray ray, out Vector3 position, out Vector3 forward, float crouchedHeight = 54 )
 	{
 		forward = ray.Forward;
-		var origin = Owner.WorldPosition + Vector3.Up * (Owner.IsDucking ? 54 : 36);
+		var origin = Owner.WorldPosition + Vector3.Up * (Owner.IsDucking ? crouchedHeight : 36);
 		var hit = Scene.Trace.Ray( origin + forward * 20, origin + forward * 64 )
 			.IgnoreGameObjectHierarchy( Owner.GameObject ).Run();
 		position = hit.EndPosition;

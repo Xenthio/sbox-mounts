@@ -13,6 +13,8 @@ public abstract partial class GameMount : BaseGameMount
 	public override long? SteamAppId => AppId;
 
 	public abstract IReadOnlyList<string> GameDirs { get; }
+	internal virtual string NpcFallbackMount => null;
+	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,
@@ -22,7 +24,7 @@ public abstract partial class GameMount : BaseGameMount
 
 	internal virtual bool UseOverviewThumbnails => true;
 	internal virtual bool BuildRagdoll( string path, ModelBuilder builder, Mdl.Bone[] bones, Transform[] poses ) => false;
-	internal virtual NpcRegistry CreateNpcRegistry() => new( Ident );
+	internal virtual NpcRegistry CreateNpcRegistry() => new( Ident, NpcFallbackMount );
 	internal virtual void MountGameEntities( MountContext context, Dictionary<string, string> models ) { }
 	internal virtual string BreakableDropPath( int index ) => null;
 	internal virtual bool TrySpawnPickup( Maps.MapBuilder map, Bsp.Entity entity ) => false;
@@ -92,6 +94,8 @@ public abstract partial class GameMount : BaseGameMount
 
 		return FindFallbackFile( relativePath );
 	}
+
+	internal virtual bool IsAnimatedGameplayModel( string relativePath ) => false;
 
 	protected virtual string FindFallbackFile( string relativePath ) => null;
 	protected virtual IReadOnlyList<string> SharedNpcModels => [];
@@ -177,9 +181,7 @@ public abstract partial class GameMount : BaseGameMount
 
 					var modelPath = relativePath.Replace( '\\', '/' );
 					var npc = registry?.FindModel( modelPath );
-					var animated = npc is not null || viewModels.Contains( modelPath )
-						|| (this is HalfLifeMModMount && modelPath.ToLowerInvariant() is ("models/w_grenade.mdl" or "models/w_satchel.mdl" or "models/w_sqknest.mdl"
-							or "models/w_hgun.mdl" or "models/v_hgun_puke.mdl"));
+					var animated = npc is not null || viewModels.Contains( modelPath ) || IsAnimatedGameplayModel( modelPath );
 					context.Add( ResourceType.Model, path, new ModelLoader( fullPath, animated, npc ) );
 					gameplayModels?.TryAdd( modelPath, path );
 					if ( registry is not null && dir == GameDirs[^1] ) originalModels[modelPath] = path;
@@ -229,6 +231,9 @@ public abstract partial class GameMount : BaseGameMount
 
 public partial class HalfLifeMModMount : HalfLifeMount
 {
+	internal override bool IsAnimatedGameplayModel( string relativePath ) => relativePath.ToLowerInvariant() is
+		("models/w_grenade.mdl" or "models/w_satchel.mdl" or "models/w_sqknest.mdl" or "models/w_hgun.mdl" or "models/v_hgun_puke.mdl");
+
 	internal override float TripmineArmTime => 1;
 	internal override float TripmineChargePitch => 1.45f;
 	internal override (string Sprite, float Width, string StartGlow, string EndGlow) TripmineBeam => ("zbeam2", 1.5f, "glow03", "glow04");
@@ -240,7 +245,7 @@ public partial class HalfLifeMModMount : HalfLifeMount
 	public override IReadOnlyList<string> GameDirs => ["HL1MMod", "valve"];
 }
 
-public class OpposingForceMount : GameMount
+public partial class OpposingForceMount : GameMount
 {
 	internal override bool IsPlayerStart( string name ) => name == "info_ctfspawn";
 	public override string Ident => "opfor";

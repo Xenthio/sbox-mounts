@@ -40,7 +40,7 @@ partial class MapBuilder
 		var collisionIndices = new List<int>();
 		var collisionMaterials = new List<byte>();
 		var collisionSurfaces = new List<Surface>();
-		var surfaceIndices = new Dictionary<char, byte>();
+		var surfaceIndices = new Dictionary<string, byte>();
 		var faceVertices = new List<Vector3>();
 		if ( aggregate )
 			_faceLeaves ??= BuildFaceLeaves( bsp );
@@ -86,15 +86,15 @@ partial class MapBuilder
 			var isLiquid = texture.IsLiquid;
 			var surfaceType = surfaceOverride != '\0' ? surfaceOverride : Host.GetTextureSurfaceType( texture.Name, isLiquid );
 			var skySurface = isSky ? Host.GetSkySurface() : null;
-			if ( skySurface is not null ) surfaceType = '\0';
 
 			if ( !isLiquid )
 			{
-				if ( !surfaceIndices.TryGetValue( surfaceType, out var surfaceIndex ) )
+				var collisionSurface = skySurface?.ResourcePath ?? Host.MapCollisionSurfacePath( surfaceType, texture.Name );
+				if ( !surfaceIndices.TryGetValue( collisionSurface, out var surfaceIndex ) )
 				{
 					surfaceIndex = checked((byte)collisionSurfaces.Count);
-					surfaceIndices.Add( surfaceType, surfaceIndex );
-					collisionSurfaces.Add( surfaceType == '\0' ? skySurface : Host.GetSurface( surfaceType ) );
+					surfaceIndices.Add( collisionSurface, surfaceIndex );
+					collisionSurfaces.Add( skySurface ?? GameResource.Load<Surface>( collisionSurface ) );
 				}
 
 				var collisionOffset = collisionVertices.Count;

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace GoldSrc.HalfLife;
 
-internal readonly record struct GibPresentation( string ModelPath, int Head, IReadOnlyList<int> Limbs = null );
+internal readonly record struct GibPresentation( string ModelPath, int Head, IReadOnlyList<int> Limbs = null, int? PieceCount = null );
 
 [Hide]
 public sealed class Gib : Component, Component.ICollisionListener
@@ -51,7 +51,7 @@ public sealed class Gib : Component, Component.ICollisionListener
 		var bloodMount = presentation.HasValue ? sourceMount : null;
 		var scale = health > -50 ? 0.7f : health > -200 ? 2 : 4;
 		// The human model also contains prop pieces. Monsters only use its first six choices.
-		var lastPiece = System.Math.Min( human ? 6 : 4, part.Choices.Count ) - 1;
+		var lastPiece = (presentation is null ? Math.Min( human ? 6 : 4, part.Choices.Count ) : part.Choices.Count) - 1;
 		if ( lastPiece < (human ? 1 : 0) ) return;
 		var random = new System.Random( seed );
 		if ( skull && (human || presentation.HasValue) )
@@ -63,7 +63,7 @@ public sealed class Gib : Component, Component.ICollisionListener
 				SpawnTracked( model, part.Name, head, eye, velocity * scale, blood, ScatterKeyFor( seed, 1 ),
 					random: random, bloodMount: bloodMount );
 		}
-		for ( int i = 0; i < pieces; ++i )
+		for ( int i = 0; i < (presentation?.PieceCount ?? pieces); ++i )
 		{
 			var velocity = (direction + random.VectorInCube( 0.25f )) * random.Float( 300, 400 ) * scale;
 			var variant = presentation?.Limbs is { } limbs && i < limbs.Count
