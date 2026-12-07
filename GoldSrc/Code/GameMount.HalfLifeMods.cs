@@ -77,3 +77,10 @@ public sealed class CrackLifeCampaignMount : HalfLifeModMount
 	public override string Ident => "clcampaign";
 	public override string Title => "Crack-Life: Campaign Mode";
 }
+
+public sealed class CrackLifeAnniversaryMount : HalfLifeModMount
+{
+	public override string Ident => "clanniversary";
+	public override string Title => "Crack-Life: Anniversary";
+	protected override string ModDirectory => "CLAnniversary";
+}

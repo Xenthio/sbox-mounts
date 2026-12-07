@@ -165,6 +165,7 @@ partial class MapBuilder
 		}
 		if ( SpawnEffectEntity( entity ) ) return;
 		if ( Host is DayOfDefeatMount && SpawnDoDObjective( entity ) ) return;
+		if ( Host is CrackLifeAnniversaryMount && SpawnAnniversaryPointEntity( entity ) ) return;
 		var className = entity.ClassName;
 		if ( TrySpawnArmoury( entity ) || Host.TrySpawnPickup( this, entity ) || TrySpawnNpc( bsp, entity ) ) return;
 		var isMonster = MonsterModel( entity ) is not null;
