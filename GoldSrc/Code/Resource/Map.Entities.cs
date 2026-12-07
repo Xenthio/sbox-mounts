@@ -175,7 +175,8 @@ partial class MapBuilder
 			or "scripted_sequence" or "aiscripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
 			or "info_landmark" or "trigger_changetarget"
 			or "game_counter" or "game_counter_set" or "game_player_equip" or "env_render" or "target_cdaudio" or "info_target" or "info_teleport_destination"
-			|| (className is "info_hostage_rescue" or "trigger_sequence" or "trigger_changekeyvalue" && Host is ConditionZeroDeletedScenesMount);
+			|| (className is "info_hostage_rescue" or "trigger_sequence" or "trigger_changekeyvalue" && Host is ConditionZeroDeletedScenesMount)
+			|| (className == "squadmaker" && Host is SvenCoopMount);
 
 		if ( !handled && string.IsNullOrEmpty( entity.TargetName ) && string.IsNullOrEmpty( entity.Target ) )
 		{
@@ -210,6 +211,8 @@ partial class MapBuilder
 				return;
 
 			case "monstermaker":
+			case "squadmaker" when Host is SvenCoopMount:
+				var squad = className == "squadmaker";
 				var maker = go.AddComponent<MonsterMaker>();
 				maker.TargetName = entity.TargetName;
 				maker.ChildClass = entity.GetString( "monstertype" );
@@ -217,10 +220,15 @@ partial class MapBuilder
 				maker.PrefabPath = $"mount://{Host.Ident}/entities/npcs/{maker.ChildClass}.prefab";
 				if ( Host.GetByPath( maker.PrefabPath ) is null )
 					maker.PrefabPath = $"mount://{Host.Ident}/entities/items/{maker.ChildClass}.prefab";
-				maker.Count = entity.GetInt( "monstercount" );
-				maker.MaxLive = entity.GetInt( "m_imaxlivechildren" );
-				maker.Interval = entity.GetFloat( "delay" );
-				if ( Host is ConditionZeroDeletedScenesMount ) maker.ChildProperties = new( entity.KeyValues );
+				maker.Count = entity.GetInt( "monstercount", squad ? -1 : 0 );
+				maker.MaxLive = entity.GetInt( "m_imaxlivechildren", squad ? 5 : 0 );
+				maker.Interval = entity.GetFloat( "delay", squad ? 5 : 0 );
+				if ( squad || Host is ConditionZeroDeletedScenesMount ) maker.ChildProperties = new( entity.KeyValues );
+				if ( squad )
+				{
+					maker.WaitForChildren = maker.Interval < 0;
+					if ( maker.WaitForChildren ) maker.Interval = 0.1f;
+				}
 				maker.StartActive = string.IsNullOrEmpty( maker.TargetName ) || (entity.SpawnFlags & 1) != 0;
 				maker.HitMonsterClip = (entity.SpawnFlags & 8) != 0;
 				maker.Cyclic = !string.IsNullOrEmpty( maker.TargetName ) && (entity.SpawnFlags & 4) != 0;

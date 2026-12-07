@@ -102,6 +102,7 @@ internal sealed class NpcPrefabLoader( TypeDescription component, NpcDefinitionA
 		var animation = root.AddComponent<AnimationLayer>();
 		animation.EnableFootstepSounds = false;
 
+		if ( Host is SvenCoopMount ) root.AddComponent<SvenCoop.RevivableNpc>();
 		npc.ModelPath = modelPath;
 		npc.ProjectilePath = projectile is null ? null : $"mount://{Host.Ident}/{projectile}.vmdl";
 		npc.DisplayName = title ?? component.Title;

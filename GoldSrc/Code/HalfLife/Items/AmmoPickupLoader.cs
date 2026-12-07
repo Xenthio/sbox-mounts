@@ -19,12 +19,12 @@ internal sealed class AmmoPickupLoader( string title, string modelPath, string p
 			Game.ActiveScene.Enabled = false;
 			var root = AmmoPickup.Create( global::Transform.Zero, model, ammo, amount, title, multiplayerBonus );
 			root.NetworkMode = NetworkMode.Object;
+			root.GetComponent<AmmoPickup>( true ).SoundMount = Host.Ident;
 			if ( studioBody is { } body )
 				root.GetComponent<ModelRenderer>( true ).SetBodyGroup( "studio", body );
 			if ( pickupSound is not null )
 			{
 				var pickup = root.GetComponent<AmmoPickup>( true );
-				pickup.SoundMount = Host.Ident;
 				pickup.PickupSound = pickupSound;
 			}
 		}

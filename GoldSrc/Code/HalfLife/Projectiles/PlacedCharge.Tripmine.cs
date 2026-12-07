@@ -19,6 +19,7 @@ public partial class PlacedCharge
 	Transform _supportPose;
 	SoundHandle _chargeSound;
 
+	[Property] public bool FastPowerUp { get; set; }
 	[Property] public float MineArmTime { get; set; } = 2.5f;
 	[Property] public bool FindMineSupport { get; set; }
 
@@ -38,20 +39,6 @@ public partial class PlacedCharge
 		return true;
 	}
 
-	internal static MapEntity CreateMapMine( Entity entity )
-	{
-		var point = MapBuilder.CreatePoint( entity );
-		point.NetworkMode = NetworkMode.Object;
-		var angles = entity.Angles;
-		point.WorldRotation = Rotation.From( -angles.pitch, angles.yaw, angles.roll );
-		var mine = AddMine<PlacedCharge>( point, null, Model.Load( "mount://hl1/valve/models/v_tripmine.mdl.vmdl" ) );
-		mine.FindMineSupport = true;
-		mine.FastPowerUp = (entity.SpawnFlags & 1) != 0;
-		return point.AddComponent<Relay>();
-	}
-
-	[Property] public bool FastPowerUp { get; set; }
-
 	internal static PlacedCharge CreateMine( Transform transform, GameMount mount ) => CreateMine<PlacedCharge>( transform, mount );
 
 	internal static T CreateMine<T>( Transform transform, GameMount mount ) where T : PlacedCharge, new()
@@ -62,6 +49,20 @@ public partial class PlacedCharge
 		if ( !model.IsValid() || model.IsError ) return null;
 		var go = new GameObject( false, "Laser tripmine" ) { WorldTransform = transform };
 		return AddMine<T>( go, mount, model );
+	}
+
+	internal static MapEntity CreateMapMine( Entity entity, GameMount mount = null )
+	{
+		var point = MapBuilder.CreatePoint( entity );
+		point.NetworkMode = NetworkMode.Object;
+		var angles = entity.Angles;
+		point.WorldRotation = Rotation.From( -angles.pitch, angles.yaw, angles.roll );
+		var path = mount is null ? "valve/models/v_tripmine.mdl" : mount.FindMountPath( TripmineModel );
+		var model = Model.Load( $"mount://{mount?.Ident ?? "hl1"}/{path}.vmdl" );
+		var mine = AddMine<PlacedCharge>( point, mount, model );
+		mine.FindMineSupport = true;
+		mine.FastPowerUp = (entity.SpawnFlags & 1) != 0;
+		return point.AddComponent<Relay>();
 	}
 
 	static T AddMine<T>( GameObject go, GameMount mount, Model model ) where T : PlacedCharge, new()

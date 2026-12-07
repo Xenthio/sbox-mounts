@@ -98,6 +98,8 @@ partial class MapBuilder
 			RegisterMonster( go, entity, npc.Renderer, npc );
 			npc.ConfigureMapEntity( entity );
 			npc.ApplyMapProperties( entity );
+			if ( go.GetComponent<SvenCoop.RevivableNpc>( true ) is { } revival )
+				revival.Allowed = entity.GetInt( "is_not_revivable" ) == 0;
 		}
 		else if ( go.GetComponent<ConditionZeroDeletedScenes.CampaignRepel>( true ) is { } rappel )
 		{
@@ -117,8 +119,13 @@ partial class MapBuilder
 		else if ( !Host.ConfigureMapCorpse( this, go, entity ) )
 		{
 			go.GetComponent<PosedCorpse>( true )?.ConfigureMapEntity( entity );
-			go.GetComponent<GruntRepel>( true )?.ApplyMapProperties( entity );
-			if ( !string.IsNullOrEmpty( entity.TargetName ) )
+			if ( go.GetComponent<GruntRepel>( true ) is { } gruntRepel )
+			{
+				gruntRepel.TargetName = entity.TargetName;
+				gruntRepel.ApplyMapProperties( entity );
+				RegisterTarget( entity, gruntRepel );
+			}
+			else if ( !string.IsNullOrEmpty( entity.TargetName ) )
 			{
 				var marker = go.AddComponent<Relay>();
 				marker.TargetName = entity.TargetName;

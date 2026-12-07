@@ -95,6 +95,12 @@ public sealed class MonsterMaker : MapEntity
 			_exhausted = true;
 			return false;
 		}
+		var rappel = prefab.GetComponent<GruntRepel>( true );
+		if ( rappel is not null )
+		{
+			prefab = GameObject.GetPrefab( rappel.GruntPrefab );
+			if ( !prefab.IsValid() ) return false;
+		}
 		var child = prefab.Clone( transform, startEnabled: false );
 		child.SetParent( Map.GameObject, true );
 		var npc = child.GetComponent<Npc>( true );
@@ -121,10 +127,16 @@ public sealed class MonsterMaker : MapEntity
 					npc.FadeCorpse |= entity.GetInt( "deathfade" ) != 0;
 				}
 				if ( entity.GetFloat( "health" ) > 0 ) npc.Health = entity.GetFloat( "health" );
-				npc.ApplyMapProperties( entity );
-				npc.ApplyMapModel( entity );
-
+				if ( rappel is null )
+				{
+					npc.ApplyMapProperties( entity );
+					npc.ApplyMapModel( entity );
+				}
+				else rappel.ConfigureGrunt( npc, entity );
+				if ( child.GetComponent<SvenCoop.RevivableNpc>( true ) is { } revival )
+					revival.Allowed = entity.GetInt( "is_not_revivable" ) == 0;
 			}
+			if ( saved is null && rappel is not null ) npc.PrepareRappel();
 			if ( saved is not null )
 			{
 				if ( saved.Health.HasValue ) npc.Health = saved.Health.Value;
