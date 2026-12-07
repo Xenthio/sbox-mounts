@@ -11,6 +11,7 @@ public sealed class BookSimonSledgehammer : CryOfFearMeleeNpc
 	const int HammerBody = 14;
 
 	[Property, Hide] public bool Scripted { get; set; }
+	[Property, Hide] public string HealthTarget { get; set; }
 	[Sync( SyncFlags.FromHost )] bool FlareLit { get; set; }
 
 	FlareEffects _flare;
@@ -27,6 +28,7 @@ public sealed class BookSimonSledgehammer : CryOfFearMeleeNpc
 	internal override void ApplyMapProperties( Bsp.Entity entity )
 	{
 		Scripted = entity.GetFloat( "frags" ) != 0;
+		HealthTarget = entity.GetString( "message" );
 	}
 
 	internal override void Engage( GameObject target )
@@ -68,12 +70,13 @@ public sealed class BookSimonSledgehammer : CryOfFearMeleeNpc
 	internal override void ModifyDamage( Component.IDamageable.DamageEvent hit )
 	{
 		base.ModifyDamage( hit );
-		BookSimon.ScaleBulletHit( hit );
+		BookSimonHealth.ScaleBulletHit( hit );
 	}
 
 	protected override void OnDamaged( Component.IDamageable.DamageEvent hit )
 	{
 		base.OnDamaged( hit );
+		BookSimonHealth.FindFor( this, HealthTarget )?.ApplyDamage( hit.AcceptedDamage, Health <= 0, hit.Instigator );
 	}
 
 	internal override void HandleActionEvent( int id )

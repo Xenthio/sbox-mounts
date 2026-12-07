@@ -20,6 +20,7 @@ public sealed class BookSimon : Npc
 	[Property, Hide] public bool Phased { get; set; }
 	[Property, Hide] public Weapon Firearm { get; set; }
 	[Property, Hide] public int RetreatDistance { get; set; } = 50;
+	[Property, Hide] public string HealthTarget { get; set; }
 
 	[Sync( SyncFlags.FromHost ), Change( nameof( PhaseChanged ) )] int StateValue { get; set; }
 	Phase State
@@ -63,6 +64,25 @@ public sealed class BookSimon : Npc
 	internal override string[] ExtraActions => Phased ? [$"{WeaponSequence}_appear", $"{WeaponSequence}_idle", $"{WeaponSequence}_disappear"] : [];
 	internal override string[] ControllerParameters => Controls;
 	internal override Vector3 AttackOrigin => Renderer?.GetAttachment( $"attachment{MuzzleIndex}" )?.Position ?? EyePosition;
+
+	internal override void ApplyMapProperties( Bsp.Entity entity )
+	{
+		Phased = entity.GetFloat( "frags" ) != 0;
+		if ( !Phased ) return;
+
+		Firearm = entity.GetInt( "iuser4" ) switch
+		{
+			1 => Weapon.Glock,
+			2 => Weapon.Tmp,
+			_ => Weapon.Shotgun
+		};
+		HealthTarget = entity.GetString( "message" );
+		var distance = entity.GetInt( "iuser2" );
+		RetreatDistance = distance != 0 ? distance : 50;
+		Health = PhaseHealth;
+		HoldMapPosition();
+		UpdateVisibility();
+	}
 
 	internal override void OnModelLoaded( ModelLoader loader )
 	{
@@ -155,7 +175,7 @@ public sealed class BookSimon : Npc
 		}
 
 		base.ModifyDamage( hit );
-		ScaleBulletHit( hit );
+		BookSimonHealth.ScaleBulletHit( hit );
 		if ( !Phased ) return;
 
 		// Each apparition spends its own 60 points, then leaves. Only the shared map actor can die.
@@ -164,6 +184,7 @@ public sealed class BookSimon : Npc
 		hit.AcceptedDamage = 0;
 		_damageTaken = (int)Math.Min( PhaseHealth, _damageTaken + amount );
 		Health = Math.Max( 1, PhaseHealth - _damageTaken );
+		BookSimonHealth.FindFor( this, HealthTarget )?.ApplyDamage( amount, false, hit.Instigator );
 	}
 
 	void Shoot( GameObject target )
@@ -223,12 +244,5 @@ public sealed class BookSimon : Npc
 		_tmp?.Stop();
 		_tmp = null;
 		base.OnDisabled();
-	}
-
-	internal static void ScaleBulletHit( IDamageable.DamageEvent hit )
-	{
-		var tags = hit.DamageInfo.Tags;
-		if ( tags.Has( "bullet" ) && !tags.Has( "club" ) && !tags.Has( "blast" ) && !tags.Has( "slash" ) )
-			hit.AcceptedDamage *= 0.3f;
 	}
 }
