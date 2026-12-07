@@ -14,7 +14,6 @@ public abstract partial class GameMount : BaseGameMount
 
 	public abstract IReadOnlyList<string> GameDirs { get; }
 	internal virtual string NpcFallbackMount => null;
-	internal virtual GibPresentation? GetGibPresentation( string modelPath ) => null;
 	internal virtual Maps.UseType ConfigureRelay( Maps.Relay relay, Bsp.Entity entity ) => entity.GetInt( "triggerstate" ) switch
 	{
 		0 => Maps.UseType.Off,

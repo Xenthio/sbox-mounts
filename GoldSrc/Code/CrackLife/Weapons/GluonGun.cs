@@ -12,6 +12,7 @@ public sealed class GluonGun : ClassicGluonGun
 	{
 		base.Configure();
 		Ballistics = Ballistics with { Damage = 9999 };
+	}
 }
 
 [Title( "Gluon Gun" ), Category( "Crack-Life: Campaign Mode" )]
