@@ -32,4 +32,12 @@ public sealed class FacelessValve : RushingMeleeNpc
 	{
 		if ( Game.Random.Int( 0, 5 ) < 2 ) EmitSound( Sounds.Pain, WorldPosition, pitch: VoicePitch, speaker: this );
 	}
+
+	protected override void OnDeath( Component.IDamageable.DeathEvent death )
+	{
+		var origin = Renderer?.GetAttachment( "attachment1" )?.Position ?? EyePosition;
+		var velocity = GetVelocity( GameObject ) + WorldRotation.Forward * 50 + WorldRotation.Right * 10;
+		ValvePickup.Drop( origin, Rotation.FromYaw( WorldRotation.Angles().yaw ), velocity );
+		base.OnDeath( death );
+	}
 }

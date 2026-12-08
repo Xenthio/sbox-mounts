@@ -118,7 +118,7 @@ partial class MapBuilder
 		return true;
 	}
 
-	private void SpawnMonster( GameObject go, Entity entity )
+	private void SpawnMonster( BspFile bsp, GameObject go, Entity entity )
 	{
 		var model = LoadMountedModel( MonsterModel( entity ) );
 
@@ -130,6 +130,7 @@ partial class MapBuilder
 
 		RegisterMonster( go, entity, renderer, null );
 
+		Host.ConfigureMapMonster( go, entity, bsp );
 	}
 
 	private void RegisterMonster( GameObject go, Entity entity, SkinnedModelRenderer renderer, Npc npc )
@@ -138,7 +139,7 @@ partial class MapBuilder
 		monster.SourceClass = entity.ClassName;
 		monster.Npc = npc;
 		monster.TargetName = entity.TargetName;
-		if ( entity.GetInt( "TriggerCondition" ) == 2 ) monster.DamageTarget = entity.GetString( "TriggerTarget" );
+		monster.ApplyTriggerProperties( entity );
 		monster.Renderer = renderer;
 		if ( npc is null ) monster.IdleSequence = MonsterIdle( entity );
 

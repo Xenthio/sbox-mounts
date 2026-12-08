@@ -22,6 +22,18 @@ public partial class CryOfFearMount
 				.Select( marker => marker.Origin ).ToArray();
 	}
 
+	internal override void ConfigureMapMonster( GameObject go, Bsp.Entity entity, BspFile bsp )
+	{
+		var health = entity.GetFloat( "health" );
+		if ( entity.ClassName == "monster_generic" && health > 0 &&
+			!string.IsNullOrEmpty( entity.TargetName ) && bsp.Entities.Any( actor =>
+				(actor.ClassName is "monster_booksimon" or "monster_booksimonsledgehammer") && actor.GetString( "message" ) == entity.TargetName ) )
+		{
+			var pool = go.AddComponent<CryOfFear.BookSimonHealth>();
+			pool.MaximumHealth = pool.Health = health;
+		}
+	}
+
 	static float? WatroWaterSurface( BspFile bsp, Vector3 position )
 	{
 		float? height = null;

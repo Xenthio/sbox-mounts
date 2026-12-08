@@ -141,6 +141,8 @@ public sealed class PhotoCamera : StudioWeapon
 		var hit = Scene.Trace.Ray( eye, FocusDistance ).IgnoreGameObjectHierarchy( Owner.GameObject )
 			.WithoutTags( "trigger", "playerclip" ).UseHitboxes().Run();
 		if ( !hit.Hit ) return;
+		foreach ( var spot in Scene.GetAllComponents<PhotoSpot>().ToArray() )
+			if ( spot.IsValid() ) spot.Photograph( hit.EndPosition, Owner );
 		foreach ( var npc in Scene.GetAllComponents<Npc>() )
 			if ( npc.Definition?.Mount == Definition.Mount && (npc.GameObject.GetBounds().ClosestPoint( hit.EndPosition ) - hit.EndPosition).LengthSquared <=
 				FocusedFlashRadius * FocusedFlashRadius )
